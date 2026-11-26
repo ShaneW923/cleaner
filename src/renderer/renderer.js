@@ -9,14 +9,15 @@ if (!window.cleaner) {
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 const MAX_STONES = 28;
-// Only the "recommend" card offers select-all; the others are picked one by one.
-// Cards never collapse, so every ticked row stays visible. desc shows on hover.
+// 推荐清理 and 可以清理 offer select-all and always stay open, so every ticked
+// row stays visible. 不建议 is folded by default (its status circle still
+// shows if anything inside is ticked). desc shows on hover.
 const LEVELS = [
   { key: 'recommend', title: '推荐清理', selectAll: true,
     desc: '安装包、下载缓存、编译缓存、崩溃报告、日志，删了没有任何影响。会直接永久删除，空间马上释放' },
-  { key: 'ok', title: '可以清理', selectAll: false, limit: 8,
+  { key: 'ok', title: '可以清理', selectAll: true, limit: 8,
     desc: '不会丢数据，但有一点代价，看每一项的标签。会移到废纸篓，可以放回' },
-  { key: 'keep', title: '不建议', selectAll: false, limit: 8,
+  { key: 'keep', title: '不建议', selectAll: false, limit: 8, foldable: true,
     desc: 'macOS 系统缓存，系统会自己管理，清理收益很小。勾选的话会移到废纸篓' },
 ];
 
@@ -54,6 +55,7 @@ const state = {
   items: new Map(),   // row key → row (row.cleaned = 'deleted' | 'trashed' once done)
   selected: new Set(),
   showAll: {},
+  keepOpen: false,    // 不建议 card folded by default
   scanning: false,
   scanned: false,
   progress: { done: 0, total: 0, current: '' },
@@ -162,27 +164,33 @@ function renderGroups() {
 
     const g = el('div', `group ${lvl.key}`);
     const head = el('div', 'group-head');
-    if (lvl.selectAll) {
-      // Tri-state: all ☑ / some ⊟ / none ☐ — clicking selects or clears the group
-      const all = el('input', 'check');
-      all.type = 'checkbox';
-      all.checked = nSel === list.length;
-      all.indeterminate = nSel > 0 && nSel < list.length;
-      all.title = '全选这组';
-      all.onchange = () => {
-        const on = nSel < list.length;
-        list.forEach((i) => (on ? state.selected.add(i.id) : state.selected.delete(i.id)));
-        renderAll();
-      };
-      head.append(all);
-    } else {
-      head.append(el('span', `dot ${lvl.key}`));
-    }
+    // Status circle: hollow = none ticked, half = some, solid = all
+    const status = nSel === 0 ? 'none' : nSel === list.length ? 'all' : 'some';
+    const circle = el('span', `state ${lvl.key} ${status}`);
+    circle.title = { none: '未选择', some: `已选 ${nSel} 项`, all: '已全选' }[status];
     const info = el('span', 'info', 'ⓘ');
     info.onmousemove = (e) => showTip(e, lvl.title, `${list.length} 项`, lvl.desc);
     info.onmouseleave = hideTip;
-    head.append(el('span', 'title', lvl.title), info, el('span', 'meta', fmt(sum(list))));
+    head.append(circle, el('span', 'title', lvl.title), info);
+    if (lvl.selectAll) {
+      const allOn = status === 'all';
+      const pill = el('button', 'pill', allOn ? '取消全选' : '全选');
+      pill.onclick = (e) => {
+        e.stopPropagation();
+        list.forEach((i) => (allOn ? state.selected.delete(i.id) : state.selected.add(i.id)));
+        renderAll();
+      };
+      head.append(pill);
+    }
+    head.append(el('span', 'meta', fmt(sum(list))));
+    const open = !lvl.foldable || state.keepOpen;
+    if (lvl.foldable) {
+      head.classList.add('foldable');
+      head.append(el('span', 'fold', open ? '收起' : '展开'));
+      head.onclick = () => { state.keepOpen = !state.keepOpen; renderGroups(); };
+    }
     g.append(head);
+    if (!open) { box.append(g); continue; }
 
     // Long groups show their biggest few; "显示其余" only ever expands
     const limit = lvl.limit && !state.showAll[lvl.key] ? lvl.limit : Infinity;
@@ -205,7 +213,7 @@ function renderGroups() {
     const info = el('span', 'info', 'ⓘ');
     info.onmousemove = (e) => showTip(e, '已保护', `${prot.length} 项`, '保护的项目永远不会被清理，也不会出现在石头图和统计里');
     info.onmouseleave = hideTip;
-    head.append(el('span', 'dot protected'), el('span', 'title', '已保护'), info, el('span', 'meta', fmt(sum(prot))));
+    head.append(el('span', 'state protected none'), el('span', 'title', '已保护'), info, el('span', 'meta', fmt(sum(prot))));
     g.append(head);
     const ul = el('ul', 'rows');
     for (const it of prot) ul.append(row(it, { isProtected: true }));
