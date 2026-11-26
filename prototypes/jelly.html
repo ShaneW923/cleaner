@@ -4,176 +4,256 @@
 <meta charset="utf-8">
 <title>Jelly · 视觉原型</title>
 <style>
-  :root {
-    --bg: #f4efe6; --ink: #2a2622; --muted: #8a8278; --panel: #ffffffcc; --line: #2a262222;
-    color-scheme: light;
-    font: 13px/1.4 -apple-system, "PingFang SC", system-ui, sans-serif;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #1b1a18; --ink: #efe9dd; --muted: #8b857a; --panel: #26241fcc; --line: #efe9dd22; color-scheme: dark; }
-  }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden; }
-  canvas { display: block; width: 100vw; height: 100vh; cursor: default; }
-  .panel { position: fixed; top: 14px; right: 14px; width: 230px; background: var(--panel); backdrop-filter: blur(14px);
+  :root { font: 13px/1.4 -apple-system, "PingFang SC", system-ui, sans-serif; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); transition: background .4s; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  .panel { position: fixed; top: 14px; right: 14px; width: 244px; background: var(--panel); backdrop-filter: blur(14px);
     border-radius: 14px; padding: 12px 14px; box-shadow: 0 8px 30px #0002; }
   .panel h1 { font-size: 13px; margin: 0 0 8px; }
-  .panel label { display: grid; grid-template-columns: 64px 1fr 34px; align-items: center; gap: 6px; font-size: 12px; margin: 6px 0; }
+  .panel h2 { font-size: 11px; font-weight: 500; color: var(--muted); margin: 12px 0 5px; }
+  .panel label { display: grid; grid-template-columns: 54px 1fr 38px; align-items: center; gap: 6px; font-size: 12px; margin: 5px 0; }
   .panel output { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
-  .panel input[type=range] { width: 100%; }
-  .panel .row { display: flex; gap: 6px; margin-top: 10px; }
-  .panel button { flex: 1; font: inherit; border: none; border-radius: 9px; padding: 7px 8px; cursor: pointer; background: var(--ink); color: var(--bg); }
-  .panel button.ghost { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
-  .panel .hint { color: var(--muted); font-size: 11px; margin-top: 8px; }
-  .presets { display: flex; gap: 4px; margin-bottom: 6px; }
-  .presets button { font-size: 11px; padding: 4px 6px; background: none; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
-  .presets button.on { background: var(--ink); color: var(--bg); }
-  .legend { position: fixed; left: 14px; top: 12px; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--muted); max-width: calc(100vw - 290px); }
-  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
-  .tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--bg); padding: 6px 9px; border-radius: 8px; font-size: 12px; }
+  .panel input[type=range] { width: 100%; accent-color: var(--rec); }
+  .seg { display: flex; gap: 4px; }
+  .seg button { flex: 1; font: inherit; font-size: 11px; padding: 4px 6px; border: none; border-radius: 7px; cursor: pointer;
+    background: none; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+  .seg button.on { background: var(--ink); color: var(--bg); box-shadow: none; }
+  .row { display: flex; gap: 6px; margin-top: 12px; }
+  .row button { flex: 1; font: inherit; border: none; border-radius: 9px; padding: 7px 8px; cursor: pointer; background: var(--ink); color: var(--bg); }
+  .row button.ghost { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+  .hint { color: var(--muted); font-size: 11px; margin-top: 6px; }
+  .legend { position: fixed; left: 14px; top: 12px; display: flex; gap: 14px; font-size: 11px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 4px; margin-right: 5px; vertical-align: -1px; }
+  .summary { position: fixed; left: 14px; bottom: 10px; font-size: 11px; color: var(--muted); pointer-events: none; }
+  .tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--bg); padding: 6px 9px; border-radius: 8px; font-size: 12px; max-width: 260px; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 
 <div class="panel">
-  <h1>果冻麻薯 · 手感调节</h1>
-  <div class="presets">
-    <button data-p="soft">柔软</button><button data-p="bouncy" class="on">Q 弹</button><button data-p="firm">硬糖</button>
+  <h1>果冻麻薯 · 原型</h1>
+  <h2>手感</h2>
+  <div class="seg" id="feel">
+    <button data-v="soft">柔软</button><button data-v="medium">适中</button><button data-v="firm">偏硬</button>
   </div>
-  <label>软硬 <input id="stiff" type="range" min="0.02" max="0.5" step="0.01"><output></output></label>
-  <label>弹性 <input id="bounce" type="range" min="0.90" max="0.995" step="0.001"><output></output></label>
+  <label>软硬 <input id="stiff" type="range" min="0.05" max="0.6" step="0.01"><output></output></label>
+  <label>弹性 <input id="bounce" type="range" min="0.85" max="0.99" step="0.005"><output></output></label>
   <label>重力 <input id="grav" type="range" min="0" max="0.6" step="0.01"><output></output></label>
   <label>手指力 <input id="push" type="range" min="0" max="3" step="0.05"><output></output></label>
+  <label>不规则 <input id="wobble" type="range" min="0" max="1" step="0.05"><output></output></label>
+  <h2>小项目</h2>
+  <div class="seg" id="sand">
+    <button data-v="A">A 前 40</button><button data-v="B">B 合并</button><button data-v="C">C 碎沙</button>
+  </div>
+  <h2>配色</h2>
+  <div class="seg" id="palette">
+    <button data-v="moss">苔藓</button><button data-v="matcha">抹茶</button><button data-v="pine">松针</button>
+  </div>
+  <div class="seg" id="mode" style="margin-top:4px">
+    <button data-v="light">浅色</button><button data-v="dark">深色</button>
+  </div>
   <div class="row">
     <button id="pop">清理所选</button>
     <button id="reset" class="ghost">重新开始</button>
   </div>
-  <div class="hint">鼠标划过去推它们，点一下选中，再点"清理所选"看破掉的效果。小项目是底部的沙粒。</div>
+  <div class="hint">划过去推，点一下选中，"清理所选"看破掉的效果。</div>
 </div>
 <div class="legend" id="legend"></div>
+<div class="summary" id="summary"></div>
 <div class="tip" id="tip" hidden></div>
 
 <script src="data.js" onerror="void 0"></script>
 <script>
-// ---------------------------------------------------------------------------
-// Data: real scan (data.js, generated by export-data.js) or a sample.
+// ===========================================================================
+// Data: real scan (data.js from export-data.js) or a sample
 const SAMPLE = [
-  ['npm', 3.7e9, 'download'], ['ChatGPT', 2.4e9, 'installer'], ['Google Chrome', 2.2e9, 'web'], ['Arc', 1.7e9, 'web'],
-  ['Lark', 1.4e9, 'chat'], ['Codex 运行环境', 1.4e9, 'runtime'], ['Arc 安装包', 9.4e8, 'installer'], ['openclaw', 8.3e8, 'log'],
-  ['ChatGPT 网页', 6.2e8, 'web'], ['uv', 4.8e8, 'download'], ['Steam', 4.4e8, 'web'], ['pip', 4.2e8, 'download'],
-  ['Homebrew', 1.4e8, 'download'], ['Homebrew 旧版本', 1e8, 'oldversion'], ['QQMusic', 9.7e7, 'image'], ['GeoServices', 7e7, 'system'],
-].map(([name, bytes, type]) => ({ name, bytes, type }));
+  ['npm', 3.7e9, 'download', 'recommend'], ['ChatGPT', 2.4e9, 'installer', 'recommend'], ['Google Chrome', 2.2e9, 'web', 'ok'],
+  ['Arc', 1.7e9, 'web', 'ok'], ['Lark', 1.4e9, 'chat', 'ok'], ['Codex 运行环境', 1.4e9, 'runtime', 'ok'],
+  ['Arc 安装包', 9.4e8, 'installer', 'recommend'], ['openclaw', 8.3e8, 'log', 'recommend'], ['ChatGPT 网页', 6.2e8, 'web', 'ok'],
+  ['uv', 4.8e8, 'download', 'recommend'], ['Steam', 4.4e8, 'web', 'ok'], ['pip', 4.2e8, 'download', 'recommend'],
+  ['Homebrew', 1.4e8, 'download', 'recommend'], ['QQMusic', 9.7e7, 'image', 'ok'], ['GeoServices', 7e7, 'system', 'keep'],
+  ...Array.from({ length: 120 }, (_, i) => [`small-${i}`, 1e5 + Math.random() * 3e6, 'appcache', ['recommend', 'ok', 'keep'][i % 3]]),
+].map(([name, bytes, type, level]) => ({ name, bytes, type, level }));
 const DATA = (window.PROTO_DATA || SAMPLE).filter((d) => d.bytes > 0);
-
-// Colourful, but tuned to sit together. One hue per type.
-const TYPES = {
-  installer: ['安装包', '#ff8a5b'], download: ['下载缓存', '#ffbe3d'], build: ['编译缓存', '#f59e42'],
-  oldversion: ['旧版本', '#ffa98e'], crash: ['崩溃报告', '#c4a4ff'], log: ['日志', '#a78bfa'],
-  web: ['网页缓存', '#5b9dff'], image: ['图片缓存', '#ff6fb1'], network: ['网络缓存', '#3fcfbf'],
-  chat: ['聊天缓存', '#3cc48f'], appcache: ['App 缓存', '#8c9bff'], toolcache: ['工具缓存', '#9fd356'],
-  model: ['AI 模型', '#e879f9'], runtime: ['运行环境', '#38bdf8'], system: ['系统缓存', '#c8c0b2'],
+const TYPE_NAME = {
+  installer: '安装包', download: '下载缓存', build: '编译缓存', oldversion: '旧版本', crash: '崩溃报告', log: '日志',
+  web: '网页缓存', image: '图片缓存', network: '网络缓存', chat: '聊天缓存', appcache: 'App 缓存', toolcache: '工具缓存',
+  model: 'AI 模型', runtime: '运行环境', system: '系统缓存',
 };
-const colorOf = (t) => (TYPES[t] || ['', '#b8b0a4'])[1];
+const LEVEL_NAME = { recommend: '推荐清理', ok: '可以清理', keep: '不建议' };
 
-// ---------------------------------------------------------------------------
+// ===========================================================================
+// Palettes: one hue (green); shade says which group a lump belongs to.
+const PALETTES = {
+  moss: {
+    light: { bg: '#f3f1ea', ink: '#22281f', muted: '#7d8577', panel: '#ffffffcc', line: '#22281f22', rec: '#4f7a45', ok: '#9bb38a', keep: '#cfcbbf' },
+    dark:  { bg: '#171a15', ink: '#e8ece2', muted: '#8a9383', panel: '#22261fcc', line: '#e8ece222', rec: '#7fae6a', ok: '#4d6644', keep: '#3a3d35' },
+  },
+  matcha: {
+    light: { bg: '#f6f4ec', ink: '#2a2d22', muted: '#868a78', panel: '#ffffffcc', line: '#2a2d2222', rec: '#8db255', ok: '#c9d9a8', keep: '#e1ddd0' },
+    dark:  { bg: '#1c1d19', ink: '#eef0e4', muted: '#8e9180', panel: '#272822cc', line: '#eef0e422', rec: '#a8c96d', ok: '#5f6f45', keep: '#3d3e37' },
+  },
+  pine: {
+    light: { bg: '#eef1ef', ink: '#1d2a26', muted: '#74827d', panel: '#ffffffcc', line: '#1d2a2622', rec: '#2f6b57', ok: '#8fb3a5', keep: '#cdd2cf' },
+    dark:  { bg: '#121a18', ink: '#e4eeea', muted: '#7f8f89', panel: '#1c2522cc', line: '#e4eeea22', rec: '#5fa58a', ok: '#33574b', keep: '#323a37' },
+  },
+};
+// Palette keys are short; levels in the data are long
+const levelColor = (l) => C[{ recommend: 'rec', ok: 'ok', keep: 'keep' }[l]] || C.keep;
+const UI = { palette: 'moss', mode: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light', sand: 'C' };
+let C = PALETTES.moss.light;
+function applyPalette() {
+  C = PALETTES[UI.palette][UI.mode];
+  const s = document.documentElement.style;
+  for (const k of ['bg', 'ink', 'muted', 'panel', 'line', 'rec']) s.setProperty('--' + k, C[k]);
+  for (const b of bodies) b.color = shade(levelColor(b.d.level), b.tone);
+  for (const g of grains) g.color = shade(levelColor(g.level), g.tone);
+  renderLegend();
+}
+// Small per-lump lightness variation so same-group lumps aren't identical
+function shade(hex, t) {
+  const n = parseInt(hex.slice(1), 16);
+  const f = (c) => Math.max(0, Math.min(255, Math.round(c + t * 255)));
+  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
+}
+function luminance(rgb) {
+  const [r, g, b] = rgb.match(/\d+/g).map(Number);
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+}
+
+// ===========================================================================
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
-let W = 0, H = 0, DPR = 1;
+let W = 0, H = 0;
 function resize() {
-  DPR = window.devicePixelRatio || 1;
+  const dpr = window.devicePixelRatio || 1;
   W = innerWidth; H = innerHeight;
-  canvas.width = W * DPR; canvas.height = H * DPR;
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
-// Build once the window has a real size; rebuild if it changes a lot
 let builtFor = 0;
-addEventListener('resize', () => {
-  resize();
-  if (Math.abs(W * H - builtFor) > builtFor * 0.25) build();
-});
+addEventListener('resize', () => { resize(); if (Math.abs(W * H - builtFor) > builtFor * 0.25) build(); });
 resize();
 
-const P = { stiff: 0.14, bounce: 0.985, grav: 0.22, push: 1.2 };
-const PRESETS = {
-  soft:   { stiff: 0.05, bounce: 0.975, grav: 0.18, push: 1.0 },
-  bouncy: { stiff: 0.14, bounce: 0.985, grav: 0.22, push: 1.2 },
-  firm:   { stiff: 0.34, bounce: 0.96,  grav: 0.25, push: 1.5 },
+const P = { stiff: 0.3, bounce: 0.94, grav: 0.22, push: 1.2, wobble: 0.6 };
+const FEELS = {
+  soft:   { stiff: 0.12, bounce: 0.965, grav: 0.2, push: 1.0 },
+  medium: { stiff: 0.3,  bounce: 0.94,  grav: 0.22, push: 1.2 },
+  firm:   { stiff: 0.5,  bounce: 0.91,  grav: 0.25, push: 1.4 },
 };
-const N = 22;            // points per body
-const BIG = 22;          // this many largest items become bodies; the rest are sand
-const SUB = 3;           // physics substeps per frame
+const N = 24;      // points per lump
+const BIG = 22;    // largest items that get their own lump
+const SUB = 3;     // physics substeps per frame
+const SLEEP_AFTER = 60;    // substeps of near-stillness before a lump sleeps
+const SLEEP_SPEED = 0.25;  // px per point per substep counted as "still"
 
-// Seeded random so a body keeps its shape across restarts
-function rnd(seed) { let h = 2166136261; for (const c of seed) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296; }
+function rnd(seed) {
+  let h = 2166136261;
+  for (const c of seed) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296;
+}
 
-// Mochi rest shape: a squircle (superellipse) with its own aspect and wobble.
+// Pebble rest shape: a squircle bent by a few low-frequency waves, so every
+// lump has its own lopsided outline. P.wobble scales how irregular it gets.
 function restShape(r, seed) {
   const R = rnd(seed);
-  const n = 2.6 + R() * 1.2;               // 2 = circle, 4 ≈ rounded square
-  const ax = 0.88 + R() * 0.3, ay = 1 / ax; // keep area roughly the same
-  const tilt = (R() - 0.5) * 0.5;
+  const n = 2.3 + R() * 1.0;
+  const ax = 0.85 + R() * 0.32, ay = 1 / ax;
+  const waves = [2, 3, 4].map((k) => ({ k, a: (k === 2 ? 0.13 : k === 3 ? 0.09 : 0.05) * (0.4 + R() * 0.8), ph: R() * Math.PI * 2 }));
+  const tilt = (R() - 0.5) * 0.8;
   const pts = [];
   for (let i = 0; i < N; i++) {
-    const t = (i / N) * Math.PI * 2;
-    const c = Math.cos(t), s = Math.sin(t);
-    let x = r * ax * Math.sign(c) * Math.abs(c) ** (2 / n);
-    let y = r * ay * Math.sign(s) * Math.abs(s) ** (2 / n);
-    const wob = 1 + (R() - 0.5) * 0.06;
-    x *= wob; y *= wob;
+    const t = (i / N) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t);
+    let x = ax * Math.sign(c) * Math.abs(c) ** (2 / n);
+    let y = ay * Math.sign(s) * Math.abs(s) ** (2 / n);
+    const bend = 1 + P.wobble * waves.reduce((a, w) => a + w.a * Math.cos(w.k * t + w.ph), 0);
+    x *= r * bend; y *= r * bend * 0.94;
     pts.push([x * Math.cos(tilt) - y * Math.sin(tilt), x * Math.sin(tilt) + y * Math.cos(tilt)]);
   }
-  // Flatter bottom-heavy feel: squash slightly so they "sit"
-  return pts.map(([x, y]) => [x, y * 0.94]);
+  return pts;
 }
 
 let bodies = [], grains = [], drops = [];
-let SAND = 0; // height of the sand bed at the bottom; bodies rest on top of it
+let SAND = 0, smallInfo = null;
 let selected = new Set(), hover = null;
+
+function makeBody(d, r, k) {
+  const R = rnd(d.name + '#tone');
+  const rest = restShape(r, d.name);
+  const cx = W * 0.1 + ((k * 0.618) % 1) * W * 0.62 + (R() - 0.5) * 20;
+  const cy = -r - k * 55;
+  const tone = (R() - 0.5) * 0.08;
+  return {
+    d, r, rest, tone, scale: 1, sleep: 0, cx, cy,
+    pts: rest.map(([x, y]) => ({ x: cx + x, y: cy + y, px: cx + x, py: cy + y })),
+    color: shade(levelColor(d.level), tone),
+  };
+}
 
 function build() {
   if (!W || !H) return;
   builtFor = W * H;
-  bodies = []; grains = []; drops = []; selected = new Set();
+  bodies = []; grains = []; drops = []; selected = new Set(); SAND = 0; smallInfo = null;
   const sorted = [...DATA].sort((a, b) => b.bytes - a.bytes);
-  const big = sorted.slice(0, BIG), small = sorted.slice(BIG);
-  const total = big.reduce((s, d) => s + d.bytes, 0);
-  const areaBudget = W * H * 0.42;
-  big.forEach((d, k) => {
-    const r = Math.max(22, Math.min(Math.min(W, H) * 0.2, Math.sqrt((d.bytes / total) * areaBudget / Math.PI)));
-    const rest = restShape(r, d.name);
-    // Drop in from above, staggered, so the pile forms on load
-    const cx = W * 0.12 + ((k * 0.618) % 1) * W * 0.76 + (Math.random() - 0.5) * 20;
-    const cy = -r - k * 60;
-    const pts = rest.map(([x, y]) => ({ x: cx + x, y: cy + y, px: cx + x, py: cy + y }));
-    bodies.push({ d, r, rest, pts, scale: 1, sel: 0, color: colorOf(d.type), cx, cy });
-  });
-  small.forEach((d) => {
-    const r = Math.max(2.6, Math.min(8, 2 + Math.log10(Math.max(1, d.bytes / 1e5)) * 1.6));
-    grains.push({ d, r, x: 0, y: 0, px: 0, py: 0, color: colorOf(d.type) });
-  });
-  // Bed deep enough to hold every grain, loosely packed
-  const grainArea = grains.reduce((a, g) => a + Math.PI * g.r * g.r, 0);
-  SAND = grains.length ? Math.max(18, Math.min(H * 0.22, (grainArea / W) * 1.6)) : 0;
-  for (const g of grains) {
-    g.x = g.px = g.r + Math.random() * (W - 2 * g.r);
-    g.y = g.py = H - g.r - Math.random() * (SAND - 2 * g.r);
+  let big = sorted.slice(0, BIG);
+  const small = sorted.slice(BIG);
+  const smallBytes = small.reduce((s, d) => s + d.bytes, 0);
+
+  // B: merge the small ones into one lump per group
+  if (UI.sand === 'B') {
+    for (const lvl of ['recommend', 'ok', 'keep']) {
+      const part = small.filter((d) => d.level === lvl);
+      if (part.length) big.push({ name: `零碎 · ${part.length} 项`, bytes: part.reduce((s, d) => s + d.bytes, 0), type: 'merged', level: lvl, count: part.length });
+    }
   }
-  renderLegend();
+  const total = big.reduce((s, d) => s + d.bytes, 0);
+  const budget = W * H * 0.4;
+  big.forEach((d, k) => {
+    const r = Math.max(20, Math.min(Math.min(W, H) * 0.2, Math.sqrt((d.bytes / total) * budget / Math.PI)));
+    bodies.push(makeBody(d, r, k));
+  });
+
+  if (UI.sand === 'A') {
+    // A: one grain per item, but only the 40 largest small items
+    small.slice(0, 40).forEach((d) => grains.push(grain(d.level, Math.max(3, Math.min(8, 2 + Math.log10(Math.max(1, d.bytes / 1e5)) * 1.6)), d.name, d)));
+    smallInfo = { count: small.length, bytes: smallBytes, shown: Math.min(40, small.length) };
+  } else if (UI.sand === 'C') {
+    // C: sand as a material — a fixed handful of grains, coloured in proportion
+    // to each group's share of the small items; the bed's depth tracks their size
+    const byLevel = ['recommend', 'ok', 'keep'].map((l) => [l, small.filter((d) => d.level === l).reduce((s, d) => s + d.bytes, 0)]);
+    const COUNT = 70;
+    for (const [l, b] of byLevel) {
+      const n = Math.round((b / Math.max(1, smallBytes)) * COUNT);
+      for (let i = 0; i < n; i++) grains.push(grain(l, 3 + Math.random() * 3.5, `${l}-${i}`));
+    }
+    smallInfo = { count: small.length, bytes: smallBytes };
+  }
+  if (grains.length) {
+    const area = grains.reduce((a, g) => a + Math.PI * g.r * g.r, 0);
+    SAND = Math.max(16, Math.min(H * 0.15, (area / W) * 1.7));
+    for (const g of grains) { g.x = g.px = g.r + Math.random() * (W - 2 * g.r); g.y = g.py = H - g.r - Math.random() * (SAND - 2 * g.r); }
+  }
+  renderSummary();
+}
+function grain(level, r, seed, d = null) {
+  const tone = (rnd(seed + '#g')() - 0.5) * 0.1;
+  return { level, r, tone, d, x: 0, y: 0, px: 0, py: 0, sleep: 0, color: shade(levelColor(level), tone) };
 }
 
-// ---------------------------------------------------------------------------
+// ===========================================================================
 // Input
 const mouse = { x: -999, y: -999, px: -999, py: -999, in: false };
 canvas.addEventListener('pointermove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = true; });
 canvas.addEventListener('pointerleave', () => { mouse.in = false; mouse.x = mouse.y = -999; hover = null; tip.hidden = true; });
 canvas.addEventListener('click', () => {
-  if (!hover) return;
+  if (!hover || hover.d.type === 'merged') return;
   selected.has(hover) ? selected.delete(hover) : selected.add(hover);
-  hover.kick = 1; // a little "breath in" when toggled
+  hover.kick = 1; hover.sleep = 0;
 });
 
-// ---------------------------------------------------------------------------
-// Physics helpers
+// ===========================================================================
+// Physics
 function centroid(b) { let x = 0, y = 0; for (const p of b.pts) { x += p.x; y += p.y; } return [x / N, y / N]; }
 function inside(b, x, y) {
   let c = false;
@@ -183,79 +263,95 @@ function inside(b, x, y) {
   }
   return c;
 }
-// Distance from centre to the body's edge in the direction of (x, y)
-function edgeRadius(b, cx, cy, x, y) {
-  const ang = Math.atan2(y - cy, x - cx);
-  let best = null, bd = 9;
+function edgePoint(b, x, y) {
+  const ang = Math.atan2(y - b.cy, x - b.cx);
+  let best = b.pts[0], bd = 9;
   for (const p of b.pts) {
-    let da = Math.abs(Math.atan2(p.y - cy, p.x - cx) - ang);
+    let da = Math.abs(Math.atan2(p.y - b.cy, p.x - b.cx) - ang);
     if (da > Math.PI) da = 2 * Math.PI - da;
     if (da < bd) { bd = da; best = p; }
   }
-  return [Math.hypot(best.x - cx, best.y - cy), best];
+  return best;
 }
+const near = (b, x, y, pad) => Math.hypot(b.cx - x, b.cy - y) < b.r * 1.3 + pad;
+const wake = (b) => { b.sleep = 0; };
 
 function step() {
   const g = P.grav * 0.35, damp = P.bounce;
-  // integrate
-  for (const b of bodies) for (const p of b.pts) {
-    const vx = (p.x - p.px) * damp, vy = (p.y - p.py) * damp;
-    p.px = p.x; p.py = p.y; p.x += vx; p.y += vy + g;
+  const bedTop = H - SAND * 0.85;
+
+  for (const b of bodies) {
+    if (mouse.in && near(b, mouse.x, mouse.y, 80)) wake(b);
+    if (b.sleep > SLEEP_AFTER) continue;                     // asleep: don't move at all
+    for (const p of b.pts) {
+      let vx = (p.x - p.px) * damp, vy = (p.y - p.py) * damp;
+      // extra damping when nearly still, so piles settle instead of buzzing
+      if (vx * vx + vy * vy < 0.04) { vx *= 0.5; vy *= 0.5; }
+      p.px = p.x; p.py = p.y; p.x += vx; p.y += vy + g;
+    }
   }
   for (const s of grains) {
-    const vx = (s.x - s.px) * 0.96, vy = (s.y - s.py) * 0.96;
+    if (mouse.in && Math.hypot(s.x - mouse.x, s.y - mouse.y) < 90) s.sleep = 0;
+    if (s.sleep > SLEEP_AFTER) continue;
+    let vx = (s.x - s.px) * 0.9, vy = (s.y - s.py) * 0.9;
+    if (vx * vx + vy * vy < 0.02) { vx *= 0.4; vy *= 0.4; }
     s.px = s.x; s.py = s.y; s.x += vx; s.y += vy + g * 1.1;
   }
 
-  // the finger: push points near the cursor, plus a bit of its motion
+  // the finger
   if (mouse.in) {
     const R = 70, mvx = (mouse.x - mouse.px) / SUB, mvy = (mouse.y - mouse.py) / SUB;
     const nudge = (p, w) => {
       const dx = p.x - mouse.x, dy = p.y - mouse.y, d = Math.hypot(dx, dy);
       if (d < R && d > 0.01) {
-        const f = (1 - d / R) ** 2 * P.push * 2.2 * w;
-        p.x += (dx / d) * f + mvx * 0.25 * (1 - d / R) * w;
-        p.y += (dy / d) * f + mvy * 0.25 * (1 - d / R) * w;
+        const f = (1 - d / R) ** 2 * P.push * 2 * w;
+        p.x += (dx / d) * f + mvx * 0.22 * (1 - d / R) * w;
+        p.y += (dy / d) * f + mvy * 0.22 * (1 - d / R) * w;
       }
     };
-    for (const b of bodies) if (b !== hover) for (const p of b.pts) nudge(p, 1);
-    for (const s of grains) nudge(s, 1.6);
+    for (const b of bodies) if (b !== hover && b.sleep <= SLEEP_AFTER) for (const p of b.pts) nudge(p, 1);
+    for (const s of grains) nudge(s, 1.5);
   }
 
-  // shape matching: pull every body back toward its (rotated, scaled) rest shape
+  // pull each lump back toward its rest shape (rotated + scaled)
   for (const b of bodies) {
+    if (b.sleep > SLEEP_AFTER) continue;
     const [cx, cy] = centroid(b);
     let num = 0, den = 0;
     b.rest.forEach(([rx, ry], i) => { const qx = b.pts[i].x - cx, qy = b.pts[i].y - cy; num += rx * qy - ry * qx; den += rx * qx + ry * qy; });
     const th = Math.atan2(num, den), co = Math.cos(th), si = Math.sin(th);
-    // hovered / selected bodies swell a little; a toggle gives a quick puff
-    const target = 1 + (b === hover ? 0.06 : 0) + (b.kick || 0) * 0.12;
+    const target = 1 + (b === hover ? 0.05 : 0) + (b.kick || 0) * 0.1;
     b.scale += (target - b.scale) * 0.2;
-    if (b.kick) b.kick = Math.max(0, b.kick - 0.04);
-    const k = P.stiff;
+    if (b.kick) b.kick = Math.max(0, b.kick - 0.05);
     b.rest.forEach(([rx, ry], i) => {
-      const gx = cx + (rx * co - ry * si) * b.scale, gy = cy + (rx * si + ry * co) * b.scale;
       const p = b.pts[i];
-      p.x += (gx - p.x) * k; p.y += (gy - p.y) * k;
+      p.x += (cx + (rx * co - ry * si) * b.scale - p.x) * P.stiff;
+      p.y += (cy + (rx * si + ry * co) * b.scale - p.y) * P.stiff;
     });
     b.cx = cx; b.cy = cy;
   }
 
-  // body vs body: points that poke into another body are pushed back out,
-  // and the other body's edge gives way — that's the squish
+  // lump vs lump: gentle push-out; both edges give a little (the squish)
   for (let i = 0; i < bodies.length; i++) for (let j = 0; j < bodies.length; j++) {
     if (i === j) continue;
     const A = bodies[i], B = bodies[j];
-    if (Math.hypot(A.cx - B.cx, A.cy - B.cy) > (A.r + B.r) * 1.35) continue;
+    if (A.sleep > SLEEP_AFTER && B.sleep > SLEEP_AFTER) continue;
+    if (Math.hypot(A.cx - B.cx, A.cy - B.cy) > (A.r + B.r) * 1.4) continue;
     for (const p of A.pts) {
       if (!inside(B, p.x, p.y)) continue;
-      const [er, edge] = edgeRadius(B, B.cx, B.cy, p.x, p.y);
+      const e = edgePoint(B, p.x, p.y);
       const dx = p.x - B.cx, dy = p.y - B.cy, d = Math.hypot(dx, dy) || 1;
-      const depth = er - d;
+      const depth = Math.hypot(e.x - B.cx, e.y - B.cy) - d;
       if (depth <= 0) continue;
       const nx = dx / d, ny = dy / d;
-      p.x += nx * depth * 0.5; p.y += ny * depth * 0.5;
-      edge.x -= nx * depth * 0.5; edge.y -= ny * depth * 0.5;
+      // A sleeping lump is a firm support: only the awake one gives way
+      const bAsleep = B.sleep > SLEEP_AFTER;
+      const kA = bAsleep ? 0.7 : 0.35, kB = bAsleep ? 0 : 0.35;
+      p.x += nx * depth * kA; p.y += ny * depth * kA;
+      e.x -= nx * depth * kB; e.y -= ny * depth * kB;
+      // Only a lump that's actually moving can knock a sleeping one awake;
+      // resting weight pressing into a neighbour doesn't count
+      if (bAsleep && (A.speed || 0) > 0.6) wake(B);
     }
   }
 
@@ -263,102 +359,93 @@ function step() {
   for (let i = 0; i < grains.length; i++) for (let j = i + 1; j < grains.length; j++) {
     const a = grains[i], c = grains[j];
     const dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy), min = a.r + c.r;
-    if (d > 0 && d < min) { const o = (min - d) / 2 / d; a.x -= dx * o; a.y -= dy * o; c.x += dx * o; c.y += dy * o; }
+    if (d > 0 && d < min) { const o = (min - d) / 2 / d * 0.8; a.x -= dx * o; a.y -= dy * o; c.x += dx * o; c.y += dy * o; }
   }
 
-  // walls (open top so bodies can fall in)
-  // Floor: a little bounce, and friction so things don't slide forever
-  const wall = (p, r = 0) => {
-    if (p.y > H - r) {
-      const vy = p.y - p.py;
-      p.y = H - r; p.py = p.y + vy * 0.3;
-      p.px = p.x - (p.x - p.px) * 0.8;
-    }
-    if (p.x < r) { const vx = p.x - p.px; p.x = r; p.px = p.x + vx * 0.3; }
-    if (p.x > W - r) { const vx = p.x - p.px; p.x = W - r; p.px = p.x + vx * 0.3; }
+  // floor (no bounce), side walls; lumps rest on the sand bed
+  const floor = (p, y, r = 0) => {
+    if (p.y > y - r) { p.y = y - r; p.py = p.y; p.px = p.x - (p.x - p.px) * 0.6; }
+    if (p.x < r) { p.x = r; p.px = p.x; }
+    if (p.x > W - r) { p.x = W - r; p.px = p.x; }
   };
-  // Bodies rest on the sand surface (sinking in a touch); grains stay in their bed
-  const bedTop = H - SAND * 0.85;
-  for (const b of bodies) for (const p of b.pts) {
-    if (p.y > bedTop) { const vy = p.y - p.py; p.y = bedTop; p.py = p.y + vy * 0.3; p.px = p.x - (p.x - p.px) * 0.8; }
-    wall(p);
+  for (const b of bodies) if (b.sleep <= SLEEP_AFTER) for (const p of b.pts) floor(p, bedTop);
+  for (const s of grains) { floor(s, H, s.r); if (s.y < H - SAND + s.r) s.y += (H - SAND + s.r - s.y) * 0.3; }
+
+  // sleep bookkeeping: still for a while → stop simulating until disturbed
+  for (const b of bodies) {
+    if (b.sleep > SLEEP_AFTER) continue;
+    let v = 0; for (const p of b.pts) v += Math.abs(p.x - p.px) + Math.abs(p.y - p.py);
+    // Resting lumps still creep ~gravity per step (pulled down, pushed back up);
+    // anything slower than SLEEP_SPEED for a moment is treated as still
+    b.speed = v / N;
+    b.sleep = b.speed < SLEEP_SPEED && b !== hover && !b.kick ? b.sleep + 1 : 0;
+    if (b.sleep > SLEEP_AFTER) for (const p of b.pts) { p.px = p.x; p.py = p.y; }
   }
   for (const s of grains) {
-    wall(s, s.r);
-    if (s.y < H - SAND + s.r) { s.y += (H - SAND + s.r - s.y) * 0.3; } // fall back into the bed
+    if (s.sleep > SLEEP_AFTER) continue;
+    s.sleep = Math.abs(s.x - s.px) + Math.abs(s.y - s.py) < 0.05 ? s.sleep + 1 : 0;
+    if (s.sleep > SLEEP_AFTER) { s.px = s.x; s.py = s.y; }
   }
 }
 
-// droplets when a body pops
 function popSelected() {
   for (const b of [...selected]) {
-    for (let k = 0; k < 26; k++) {
-      const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 7;
-      drops.push({ x: b.cx, y: b.cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 2, r: 2 + Math.random() * b.r * 0.08, life: 1, color: b.color });
+    for (let k = 0; k < 24; k++) {
+      const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 6;
+      drops.push({ x: b.cx, y: b.cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 2, r: 2 + Math.random() * b.r * 0.07, life: 1, color: b.color });
     }
     bodies = bodies.filter((x) => x !== b);
   }
-  selected.clear();
-  hover = null;
+  selected.clear(); hover = null;
+  bodies.forEach(wake); // let the pile resettle into the gap
 }
 
-// ---------------------------------------------------------------------------
+// ===========================================================================
 // Drawing
-function smoothPath(pts, scale = 1, cx = 0, cy = 0) {
+function smoothPath(pts, scale, cx, cy) {
   const q = pts.map((p) => [cx + (p.x - cx) * scale, cy + (p.y - cy) * scale]);
   ctx.beginPath();
-  for (let i = 0; i < q.length; i++) {
-    const a = q[i], b = q[(i + 1) % q.length];
+  for (let i = 0; i <= q.length; i++) {
+    const a = q[i % q.length], b = q[(i + 1) % q.length];
     const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
     if (i === 0) ctx.moveTo(mx, my); else ctx.quadraticCurveTo(a[0], a[1], mx, my);
   }
-  const a = q[0], b = q[1];
-  ctx.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
   ctx.closePath();
 }
-
-const dark = matchMedia('(prefers-color-scheme: dark)');
-function fmt(b) { return b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.round(b / 1e6) + ' MB'; }
+const fmt = (b) => (b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b >= 1e6 ? Math.round(b / 1e6) + ' MB' : Math.round(b / 1e3) + ' KB');
 
 function draw() {
   ctx.clearRect(0, 0, W, H);
-  // sand
   for (const s of grains) {
     ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-    ctx.fillStyle = s.color; ctx.globalAlpha = 0.85; ctx.fill(); ctx.globalAlpha = 1;
+    ctx.fillStyle = s.color; ctx.fill();
   }
-  // bodies
   for (const b of bodies) {
-    const isSel = selected.has(b);
-    // soft shadow
+    const sel = selected.has(b);
     smoothPath(b.pts, 1, b.cx, b.cy);
     ctx.save();
-    ctx.shadowColor = '#0000002a'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
-    ctx.fillStyle = b.color;
-    ctx.globalAlpha = isSel ? 1 : 0.78;
-    ctx.fill();
+    ctx.shadowColor = UI.mode === 'dark' ? '#00000066' : '#2a301f26'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 5;
+    ctx.fillStyle = b.color; ctx.fill();
     ctx.restore();
-    // jelly gloss: a highlight toward the top-left
+    // soft sheen, kept subtle
     smoothPath(b.pts, 1, b.cx, b.cy);
     const gr = ctx.createRadialGradient(b.cx - b.r * 0.35, b.cy - b.r * 0.45, 0, b.cx - b.r * 0.2, b.cy - b.r * 0.3, b.r * 1.1);
-    gr.addColorStop(0, '#ffffff88'); gr.addColorStop(0.35, '#ffffff22'); gr.addColorStop(1, '#ffffff00');
+    gr.addColorStop(0, '#ffffff40'); gr.addColorStop(0.4, '#ffffff10'); gr.addColorStop(1, '#ffffff00');
     ctx.fillStyle = gr; ctx.fill();
-    // selected: a clear ring just outside
-    if (isSel) {
+    if (sel) {
       smoothPath(b.pts, 1 + 5 / b.r, b.cx, b.cy);
-      ctx.lineWidth = 3; ctx.strokeStyle = dark.matches ? '#fff' : '#2a2622'; ctx.stroke();
+      ctx.lineWidth = 2.5; ctx.strokeStyle = C.ink; ctx.stroke();
     }
-    // label
     if (b.r > 34) {
-      ctx.fillStyle = '#1f1c18'; ctx.textAlign = 'center';
+      ctx.fillStyle = luminance(b.color) > 0.55 ? '#1f241b' : '#f2f5ec';
+      ctx.textAlign = 'center';
       ctx.font = `600 ${Math.min(15, 9 + b.r / 12)}px -apple-system, "PingFang SC", sans-serif`;
-      const name = b.d.name.length > b.r / 7 ? b.d.name.slice(0, Math.max(2, Math.floor(b.r / 7) - 1)) + '…' : b.d.name;
-      ctx.fillText(name, b.cx, b.cy - 2);
+      const max = Math.max(2, Math.floor(b.r / 7));
+      ctx.fillText(b.d.name.length > max ? b.d.name.slice(0, max - 1) + '…' : b.d.name, b.cx, b.cy - 2);
       ctx.font = `400 ${Math.min(13, 8 + b.r / 14)}px -apple-system, sans-serif`;
       ctx.globalAlpha = 0.7; ctx.fillText(fmt(b.d.bytes), b.cx, b.cy + 15); ctx.globalAlpha = 1;
     }
   }
-  // droplets
   for (const d of drops) {
     ctx.beginPath(); ctx.arc(d.x, d.y, d.r * d.life, 0, Math.PI * 2);
     ctx.fillStyle = d.color; ctx.globalAlpha = d.life; ctx.fill(); ctx.globalAlpha = 1;
@@ -366,15 +453,21 @@ function draw() {
 }
 
 const tip = document.getElementById('tip');
+function showTip(text) { tip.hidden = false; tip.textContent = text; tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 16 + 'px'; }
+
 function frame() {
-  // hover = topmost body under the cursor
   hover = null;
   if (mouse.in) for (const b of bodies) if (inside(b, mouse.x, mouse.y)) hover = b;
-  canvas.style.cursor = hover ? 'pointer' : 'default';
+  canvas.style.cursor = hover && hover.d.type !== 'merged' ? 'pointer' : 'default';
   if (hover) {
-    tip.hidden = false;
-    tip.textContent = `${hover.d.name} · ${fmt(hover.d.bytes)} · ${(TYPES[hover.d.type] || ['其他'])[0]}`;
-    tip.style.left = mouse.x + 14 + 'px'; tip.style.top = mouse.y + 16 + 'px';
+    const d = hover.d;
+    showTip(d.type === 'merged'
+      ? `${LEVEL_NAME[d.level]}里的零碎小缓存 · ${d.count} 项 · ${fmt(d.bytes)}`
+      : `${d.name} · ${fmt(d.bytes)} · ${TYPE_NAME[d.type] || ''} · ${LEVEL_NAME[d.level] || ''}`);
+  } else if (mouse.in && SAND && mouse.y > H - SAND && smallInfo) {
+    showTip(UI.sand === 'A'
+      ? `较小的缓存 · 显示了 ${smallInfo.shown} / ${smallInfo.count} 项 · 共 ${fmt(smallInfo.bytes)}`
+      : `零碎的小缓存 · ${smallInfo.count} 项 · ${fmt(smallInfo.bytes)}`);
   } else tip.hidden = true;
 
   for (let i = 0; i < SUB; i++) step();
@@ -385,29 +478,45 @@ function frame() {
   requestAnimationFrame(frame);
 }
 
-// ---------------------------------------------------------------------------
+// ===========================================================================
 // Controls
 function bindSliders() {
   for (const k of Object.keys(P)) {
     const inp = document.getElementById(k), out = inp.nextElementSibling;
-    inp.value = P[k]; out.textContent = (+P[k]).toFixed(k === 'bounce' ? 3 : 2);
-    inp.oninput = () => { P[k] = +inp.value; out.textContent = (+inp.value).toFixed(k === 'bounce' ? 3 : 2); markPreset(null); };
+    const show = () => (out.textContent = (+P[k]).toFixed(k === 'bounce' ? 3 : 2));
+    inp.value = P[k]; show();
+    inp.oninput = () => {
+      P[k] = +inp.value; show();
+      if (k === 'wobble') reshape(); else markSeg('feel', null);
+      bodies.forEach(wake);
+    };
   }
 }
-function markPreset(name) { document.querySelectorAll('.presets button').forEach((b) => b.classList.toggle('on', b.dataset.p === name)); }
-document.querySelectorAll('.presets button').forEach((b) => b.onclick = () => { Object.assign(P, PRESETS[b.dataset.p]); bindSliders(); markPreset(b.dataset.p); });
+// Re-derive rest shapes when "不规则" changes, without rebuilding the pile
+function reshape() { for (const b of bodies) b.rest = restShape(b.r, b.d.name); }
+function markSeg(id, v) { document.querySelectorAll(`#${id} button`).forEach((b) => b.classList.toggle('on', b.dataset.v === v)); }
+function seg(id, fn) { document.querySelectorAll(`#${id} button`).forEach((b) => b.onclick = () => { fn(b.dataset.v); markSeg(id, b.dataset.v); }); }
+
+seg('feel', (v) => { Object.assign(P, FEELS[v]); bindSliders(); bodies.forEach(wake); });
+seg('sand', (v) => { UI.sand = v; build(); });
+seg('palette', (v) => { UI.palette = v; applyPalette(); });
+seg('mode', (v) => { UI.mode = v; applyPalette(); });
 document.getElementById('pop').onclick = popSelected;
 document.getElementById('reset').onclick = build;
 
 function renderLegend() {
-  const used = [...new Set(DATA.map((d) => d.type))];
-  document.getElementById('legend').innerHTML = used.filter((t) => TYPES[t])
-    .map((t) => `<span><i style="background:${TYPES[t][1]}"></i>${TYPES[t][0]}</span>`).join('');
+  document.getElementById('legend').innerHTML = ['recommend', 'ok', 'keep']
+    .map((l) => `<span><i style="background:${levelColor(l)}"></i>${LEVEL_NAME[l]}</span>`).join('');
+}
+function renderSummary() {
+  const total = DATA.reduce((s, d) => s + d.bytes, 0);
+  document.getElementById('summary').textContent = `${DATA.length} 项 · 共 ${fmt(total)}`;
 }
 
+markSeg('feel', 'medium'); markSeg('sand', UI.sand); markSeg('palette', UI.palette); markSeg('mode', UI.mode);
 bindSliders();
+applyPalette();
 build();
-// If the window had no size yet, build on the first frame that has one
 requestAnimationFrame(function first() { if (!bodies.length) { resize(); build(); } frame(); });
 </script>
 </body>
