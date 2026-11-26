@@ -92,8 +92,10 @@ function renderHero() {
   const all = live();
   const rec = all.filter((i) => i.level === 'recommend');
   const sel = selectedItems();
-  const freeing = sum(sel.filter(willDelete));        // freed right away
-  const toTrash = sum(sel.filter((i) => !willDelete(i))); // freed when the Trash is emptied
+  // Running apps' rows will be skipped, so they don't count toward the totals
+  const doable = sel.filter((i) => !i.appRunning);
+  const freeing = sum(doable.filter(willDelete));        // freed right away
+  const toTrash = sum(doable.filter((i) => !willDelete(i))); // freed when the Trash is emptied
   const free = state.disk ? state.disk.free : null;
   let caption = '', summary = '';
 
@@ -362,7 +364,7 @@ function sand(cell, seed) {
 // Free disk space: raked sand around an empty centre, with the figure in it.
 function freeArea(cell) {
   const free = state.disk.free;
-  const selBytes = sum(selectedItems().filter(willDelete));
+  const selBytes = sum(selectedItems().filter((i) => willDelete(i) && !i.appRunning));
   const g = svgEl('g', { class: 'free-area' });
   const seed = 'free-space';
   const steps = 7;
@@ -491,18 +493,31 @@ $('bigScanBtn').onclick = startScan;
 $('cancelBtn').onclick = () => window.cleaner.cancelScan();
 
 // ---------- clean ----------
+// One plain item (no app to quit first) is cleaned straight away; anything
+// more gets a confirm dialog that names every item, biggest first.
 $('cleanBtn').onclick = () => {
   const sel = selectedItems();
+  if (sel.length === 1 && !sel[0].appRunning) { runClean(); return; }
+
   const del = sel.filter(willDelete), tr = sel.filter((i) => !willDelete(i));
   const running = sel.filter((i) => i.appRunning).map(label);
   $('confirmTitle').textContent = `清理 ${sel.length} 项？`;
-  const lines = [];
-  if (del.length) lines.push(['永久删除', `${del.length} 项 · ${fmt(sum(del))}`, '空间马上释放']);
-  if (tr.length) lines.push(['移到废纸篓', `${tr.length} 项 · ${fmt(sum(tr))}`, '可以从废纸篓放回']);
-  $('confirmList').replaceChildren(...lines.map(([a, b, c]) => {
-    const li = el('li');
-    li.append(el('b', '', a), el('span', '', b), el('span', 'muted', c));
-    return li;
+  const sections = [];
+  if (del.length) sections.push(['永久删除', del, '空间马上释放']);
+  if (tr.length) sections.push(['移到废纸篓', tr, '可以从废纸篓放回']);
+  $('confirmList').replaceChildren(...sections.map(([verb, list, hint]) => {
+    const sec = el('li', 'confirm-sec');
+    const head = el('div', 'confirm-head');
+    const doable = list.filter((i) => !i.appRunning);
+    head.append(el('b', '', verb), el('span', '', `${doable.length} 项 · ${fmt(sum(doable))}`), el('span', 'muted', hint));
+    const items = el('ul', 'confirm-items');
+    for (const it of [...list].sort((a, b) => b.bytes - a.bytes)) {
+      const li = el('li', it.appRunning ? 'is-running' : '');
+      li.append(el('span', 'n', label(it) + (it.appRunning ? '（运行中，会跳过）' : '')), el('span', 's', fmt(it.bytes)));
+      items.append(li);
+    }
+    sec.append(head, items);
+    return sec;
   }));
   $('confirmNote').textContent = running.length
     ? `${running.join('、')} 正在运行，会被跳过。想清理的话，先退出它们再重新扫描。` : '';
@@ -510,8 +525,9 @@ $('cleanBtn').onclick = () => {
   $('confirm').showModal();
 };
 $('confirmNo').onclick = () => $('confirm').close();
-$('confirmYes').onclick = async () => {
-  $('confirm').close();
+$('confirmYes').onclick = () => { $('confirm').close(); runClean(); };
+
+async function runClean() {
   const targets = selectedItems();
   state.cleaning = true;
   renderFooter();
@@ -547,9 +563,10 @@ $('confirmYes').onclick = async () => {
   }
 
   const parts = [];
-  // Measured free-space change, unless something else wrote to disk meanwhile
-  // and made the measurement clearly too small — then report what we deleted.
-  const measuredOk = res.freedMeasured != null && res.freedMeasured >= deleted * 0.5;
+  // Measured free-space change — unless something else wrote or freed space
+  // meanwhile and the measurement is far off; then report what we deleted.
+  const measuredOk = res.freedMeasured != null &&
+    res.freedMeasured >= deleted * 0.5 && res.freedMeasured <= deleted * 1.5;
   if (deleted) parts.push(measuredOk ? `已释放 ${fmt(res.freedMeasured)}（实测）` : `已删除 ${fmt(deleted)}`);
   if (trashed) parts.push(`${fmt(trashed)} 移到了废纸篓，清空废纸篓后才释放`);
   if (skipped.length) parts.push(`跳过 ${[...new Set(skipped)].length} 项：${[...new Set(skipped)].join('、')}`);
@@ -557,7 +574,7 @@ $('confirmYes').onclick = async () => {
   state.disk = res.disk || state.disk;
   state.cleaning = false;
   renderAll();
-};
+}
 
 // ---------- helpers ----------
 function el(tag, cls, text) {
