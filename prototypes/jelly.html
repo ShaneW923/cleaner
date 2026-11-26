@@ -249,7 +249,7 @@ canvas.addEventListener('pointerleave', () => { mouse.in = false; mouse.x = mous
 canvas.addEventListener('click', () => {
   if (!hover || hover.d.type === 'merged') return;
   selected.has(hover) ? selected.delete(hover) : selected.add(hover);
-  hover.kick = 1; hover.sleep = 0;
+  hover.kick = 1;
 });
 
 // ===========================================================================
@@ -281,7 +281,8 @@ function step() {
   const bedTop = H - SAND * 0.85;
 
   for (const b of bodies) {
-    if (mouse.in && near(b, mouse.x, mouse.y, 80)) wake(b);
+    // the cursor wakes lumps it's pushing (not the one it's resting on)
+    if (mouse.in && b !== hover && near(b, mouse.x, mouse.y, 80)) wake(b);
     if (b.sleep > SLEEP_AFTER) continue;                     // asleep: don't move at all
     for (const p of b.pts) {
       let vx = (p.x - p.px) * damp, vy = (p.y - p.py) * damp;
@@ -320,40 +321,21 @@ function step() {
     let num = 0, den = 0;
     b.rest.forEach(([rx, ry], i) => { const qx = b.pts[i].x - cx, qy = b.pts[i].y - cy; num += rx * qy - ry * qx; den += rx * qx + ry * qy; });
     const th = Math.atan2(num, den), co = Math.cos(th), si = Math.sin(th);
-    const target = 1 + (b === hover ? 0.05 : 0) + (b.kick || 0) * 0.1;
-    b.scale += (target - b.scale) * 0.2;
-    if (b.kick) b.kick = Math.max(0, b.kick - 0.05);
+    // (Hover / click swelling is drawn, not simulated — a physically growing
+    // lump fights its resting neighbours and jitters.)
     b.rest.forEach(([rx, ry], i) => {
       const p = b.pts[i];
-      p.x += (cx + (rx * co - ry * si) * b.scale - p.x) * P.stiff;
-      p.y += (cy + (rx * si + ry * co) * b.scale - p.y) * P.stiff;
+      p.x += (cx + (rx * co - ry * si) - p.x) * P.stiff;
+      p.y += (cy + (rx * si + ry * co) - p.y) * P.stiff;
     });
     b.cx = cx; b.cy = cy;
   }
 
-  // lump vs lump: gentle push-out; both edges give a little (the squish)
-  for (let i = 0; i < bodies.length; i++) for (let j = 0; j < bodies.length; j++) {
-    if (i === j) continue;
-    const A = bodies[i], B = bodies[j];
-    if (A.sleep > SLEEP_AFTER && B.sleep > SLEEP_AFTER) continue;
-    if (Math.hypot(A.cx - B.cx, A.cy - B.cy) > (A.r + B.r) * 1.4) continue;
-    for (const p of A.pts) {
-      if (!inside(B, p.x, p.y)) continue;
-      const e = edgePoint(B, p.x, p.y);
-      const dx = p.x - B.cx, dy = p.y - B.cy, d = Math.hypot(dx, dy) || 1;
-      const depth = Math.hypot(e.x - B.cx, e.y - B.cy) - d;
-      if (depth <= 0) continue;
-      const nx = dx / d, ny = dy / d;
-      // A sleeping lump is a firm support: only the awake one gives way
-      const bAsleep = B.sleep > SLEEP_AFTER;
-      const kA = bAsleep ? 0.7 : 0.35, kB = bAsleep ? 0 : 0.35;
-      p.x += nx * depth * kA; p.y += ny * depth * kA;
-      e.x -= nx * depth * kB; e.y -= ny * depth * kB;
-      // Only a lump that's actually moving can knock a sleeping one awake;
-      // resting weight pressing into a neighbour doesn't count
-      if (bAsleep && (A.speed || 0) > 0.6) wake(B);
-    }
-  }
+  // lump vs lump: push-out, both edges give a little (the squish). A sleeping
+  // lump is a firm support and never moves; only the awake one gives way.
+  // (One pass: corrections become velocity in this integrator, so a second
+  // pass overshoots and makes big lumps oscillate.)
+  collide();
 
   // sand vs sand
   for (let i = 0; i < grains.length; i++) for (let j = i + 1; j < grains.length; j++) {
@@ -378,13 +360,38 @@ function step() {
     // Resting lumps still creep ~gravity per step (pulled down, pushed back up);
     // anything slower than SLEEP_SPEED for a moment is treated as still
     b.speed = v / N;
-    b.sleep = b.speed < SLEEP_SPEED && b !== hover && !b.kick ? b.sleep + 1 : 0;
+    b.sleep = b.speed < SLEEP_SPEED ? b.sleep + 1 : 0;
     if (b.sleep > SLEEP_AFTER) for (const p of b.pts) { p.px = p.x; p.py = p.y; }
   }
   for (const s of grains) {
     if (s.sleep > SLEEP_AFTER) continue;
     s.sleep = Math.abs(s.x - s.px) + Math.abs(s.y - s.py) < 0.05 ? s.sleep + 1 : 0;
     if (s.sleep > SLEEP_AFTER) { s.px = s.x; s.py = s.y; }
+  }
+}
+
+function collide() {
+  for (let i = 0; i < bodies.length; i++) for (let j = 0; j < bodies.length; j++) {
+    if (i === j) continue;
+    const A = bodies[i], B = bodies[j];
+    const aAsleep = A.sleep > SLEEP_AFTER, bAsleep = B.sleep > SLEEP_AFTER;
+    if (aAsleep && bAsleep) continue;
+    if (Math.hypot(A.cx - B.cx, A.cy - B.cy) > (A.r + B.r) * 1.4) continue;
+    const kA = aAsleep ? 0 : bAsleep ? 0.7 : 0.35;
+    const kB = bAsleep ? 0 : aAsleep ? 0.7 : 0.35;
+    for (const p of A.pts) {
+      if (!inside(B, p.x, p.y)) continue;
+      const e = edgePoint(B, p.x, p.y);
+      const dx = p.x - B.cx, dy = p.y - B.cy, d = Math.hypot(dx, dy) || 1;
+      const depth = Math.hypot(e.x - B.cx, e.y - B.cy) - d;
+      if (depth <= 0) continue;
+      const nx = dx / d, ny = dy / d;
+      p.x += nx * depth * kA; p.y += ny * depth * kA;
+      e.x -= nx * depth * kB; e.y -= ny * depth * kB;
+      // Only a lump that's actually moving can knock a sleeping one awake
+      if (bAsleep && (A.speed || 0) > 0.6) wake(B);
+      if (aAsleep && (B.speed || 0) > 0.6) wake(A);
+    }
   }
 }
 
@@ -420,20 +427,27 @@ function draw() {
     ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
     ctx.fillStyle = s.color; ctx.fill();
   }
-  for (const b of bodies) {
+  // Hovered / just-clicked lumps are drawn last, slightly larger with a deeper
+  // shadow — "lifted" above the pile rather than pushing into it
+  const order = [...bodies].sort((a, b) => (a.lift || 0) - (b.lift || 0));
+  for (const b of order) {
     const sel = selected.has(b);
-    smoothPath(b.pts, 1, b.cx, b.cy);
+    b.lift = (b.lift || 0) + (((b === hover ? 1 : 0) + (b.kick || 0)) - (b.lift || 0)) * 0.2;
+    if (b.kick) b.kick = Math.max(0, b.kick - 0.04);
+    const sc = 1 + b.lift * 0.04;
+    smoothPath(b.pts, sc, b.cx, b.cy);
     ctx.save();
-    ctx.shadowColor = UI.mode === 'dark' ? '#00000066' : '#2a301f26'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 5;
+    ctx.shadowColor = UI.mode === 'dark' ? '#00000066' : '#2a301f26';
+    ctx.shadowBlur = 16 + b.lift * 14; ctx.shadowOffsetY = 5 + b.lift * 6;
     ctx.fillStyle = b.color; ctx.fill();
     ctx.restore();
     // soft sheen, kept subtle
-    smoothPath(b.pts, 1, b.cx, b.cy);
+    smoothPath(b.pts, sc, b.cx, b.cy);
     const gr = ctx.createRadialGradient(b.cx - b.r * 0.35, b.cy - b.r * 0.45, 0, b.cx - b.r * 0.2, b.cy - b.r * 0.3, b.r * 1.1);
     gr.addColorStop(0, '#ffffff40'); gr.addColorStop(0.4, '#ffffff10'); gr.addColorStop(1, '#ffffff00');
     ctx.fillStyle = gr; ctx.fill();
     if (sel) {
-      smoothPath(b.pts, 1 + 5 / b.r, b.cx, b.cy);
+      smoothPath(b.pts, sc + 5 / b.r, b.cx, b.cy);
       ctx.lineWidth = 2.5; ctx.strokeStyle = C.ink; ctx.stroke();
     }
     if (b.r > 34) {
