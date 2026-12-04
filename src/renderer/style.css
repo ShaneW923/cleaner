@@ -1,54 +1,25 @@
-/* Zen garden: basalt at night (dark), washi paper by day (light). */
+/* Night sky: near-black ground, everything on one flat plane, soft moonlight
+   yellow stones with a few stars, stars for free space. Every tone leans to the same yellow. Dark only. */
 :root {
-  --bg: #ece6da;          /* washi */
-  --panel: #ece6da;
-  --ink: #26241f;
-  --muted: #7d776c;
-  --line: #26241f1f;
-  --stone-1: #2f2c27;     /* 推荐清理: the stones you'd pick up first */
-  --stone-1-ink: #efe9dd;
-  --stone-2: #8f897e;     /* 可以清理 */
-  --stone-2-ink: #1f1d19;
-  --stone-3: #cfc7b7;     /* 不建议 */
-  --stone-3-ink: #57524a;
-  --sand: #26241f55;      /* rake lines */
-  --card: #26241f08;
-  --card-strong: #26241f12;
-  --line-strong: #26241f40;
-  --warn: #9a5b12;
-  --warn-bg: #d98a2a26;
-  --good: #3f6b3a;
-  --good-bg: #5f9a5426;
-  --accent: #26241f;
-  --accent-ink: #efe9dd;
-  color-scheme: light;
+  --bg: #090805;
+  --ink: #fffbea;
+  --muted: #aea791;
+  --line: #ffffff14;
+  --accent: #ffe27d;
+  --accent-ink: #2a2000;
+  --stone-1: #ffe28a;     /* 推荐清理 */
+  --stone-2: #8f7d49;     /* 可以清理 */
+  --stone-3: #3d3622;     /* 不建议 */
+  --star: #ffffff;
+  --star-cool: #b8ad8c;   /* stars of things in the Trash */
+  --hollow: #120e07;      /* inside a selected stone */
+  --line-strong: #ffffff30;
+  --warn: #f0c27a;
+  --warn-bg: #f0c27a22;
+  --serif: ui-serif, "New York", "Songti SC", serif;
+  --spring: linear(0.000,0.199,0.458,0.725,0.961,1.141,1.255,1.304,1.298,1.252,1.183,1.106,1.035,0.977,0.937,0.917,0.913,0.922,0.940,0.961,0.983,1.001,1.014,1.022,1.025,1.023,1.019,1.013,1.007,1.002,0.997,0.994,0.993,0.993,0.994,0.996,0.997,0.999,1.000,1.001,1);
+  color-scheme: dark;
   font: 13px/1.45 -apple-system, "SF Pro Text", "PingFang SC", system-ui, sans-serif;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1c1b19;        /* basalt */
-    --panel: #1c1b19;
-    --ink: #ece6da;
-    --muted: #8b857a;
-    --line: #ece6da1a;
-    --stone-1: #e8e2d4;
-    --stone-1-ink: #23211d;
-    --stone-2: #8e8a82;
-    --stone-2-ink: #1c1b19;
-    --stone-3: #3a3834;
-    --stone-3-ink: #b7b0a3;
-    --sand: #ece6da40;
-    --card: #ece6da08;
-    --card-strong: #ece6da14;
-    --line-strong: #ece6da40;
-    --warn: #e6b070;
-    --warn-bg: #e6b07022;
-    --good: #a9cf9c;
-    --good-bg: #a9cf9c1f;
-    --accent: #e8e2d4;
-    --accent-ink: #1c1b19;
-    color-scheme: dark;
-  }
 }
 
 * { box-sizing: border-box; }
@@ -64,71 +35,63 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .link { background: none; border: none; padding: 4px 0; color: var(--muted); }
 .link:hover { color: var(--ink); }
 
-main { flex: 1; display: grid; grid-template-columns: minmax(300px, 360px) 1fr; min-height: 0; }
+/* The panel sits in the top left corner; the map has the rest of the window */
+main { flex: 1; position: relative; min-height: 0; }
 
 /* Left panel */
-.panel { display: flex; flex-direction: column; min-height: 0; padding: 8px 0 0 22px; background: var(--panel); }
-.hero { padding-right: 22px; }
+.panel {
+  position: absolute; z-index: 1; left: 22px; top: 2px; width: 320px; height: min(60% + 100px, 100% - 130px);
+  display: flex; flex-direction: column;
+}
+.hero { padding-right: 12px; }
 .big { display: flex; align-items: baseline; gap: 4px; }
-#bigNum { font-size: 64px; font-weight: 200; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
-.unit { font-size: 22px; font-weight: 300; color: var(--muted); }
+#bigNum { font-size: 44px; font-weight: 200; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.unit { font-size: 17px; font-weight: 300; color: var(--muted); }
 /* "140.0 GB →" before the big after-cleaning figure */
-.from { font-size: 18px; font-weight: 300; color: var(--muted); margin-right: 8px; font-variant-numeric: tabular-nums; }
+.from { font-size: 14px; font-weight: 300; color: var(--muted); margin-right: 5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .from:empty { display: none; }
 .caption { color: var(--muted); font-size: 12px; margin-top: 6px; }
 .big[hidden] + .caption { margin-top: 18px; font-size: 14px; }
-.summary { margin: 14px 0 6px; font-size: 14px; min-height: 1.45em; }
+.summary { margin: 8px 0 10px; font-size: 12px; min-height: 1.45em; }
 
 /* Whole-disk overview: other usage | caches | selected | free */
-.disk { margin-top: 16px; }
-.diskbar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--line); }
+.disk { margin-top: 10px; }
+.diskbar { display: flex; height: 8px; border-radius: 5px; overflow: hidden; background: var(--line); }
 .seg { height: 100%; transition: width .3s ease; }
 .seg + .seg { margin-left: 2px; }
 .seg[data-w="0"] { margin-left: 0; }
 .seg.used { background: var(--stone-3); }
 .seg.cache { background: var(--stone-2); }
-.seg.sel { background: var(--stone-1); }
+.seg.sel { background: var(--accent); }
 .seg.free { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
-.disk-total { margin-top: 7px; font-size: 11px; color: var(--muted); }
+.disk-total { margin-top: 5px; font-size: 11px; color: var(--muted); }
 .seg { cursor: default; }
 .progress { height: 2px; background: var(--line); border-radius: 2px; overflow: hidden; margin: 8px 0 4px; }
-#progressBar { height: 100%; width: 0; background: var(--ink); transition: width .25s ease; }
+#progressBar { height: 100%; width: 0; background: var(--accent); transition: width .25s ease; }
 
-.groups { flex: 1; overflow-y: auto; padding: 6px 22px 12px 0; }
-/* Each level is its own card, so 推荐清理 and 可以清理 never blur together */
-.group { margin-top: 12px; border-radius: 14px; background: var(--card); padding: 4px 14px 6px; }
-.group.recommend { background: var(--card-strong); }
-.group-head { display: flex; align-items: center; gap: 9px; padding: 11px 0 9px; }
-.group-head .pill { margin-left: 2px; }
+/* Thin scrollbars, also for people who always show them */
+.groups, .confirm-items { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.groups { flex: 1; overflow-y: auto; padding: 0 12px 10px 0; }
+.group { margin-top: 10px; }
+.group-head { display: flex; align-items: center; gap: 7px; padding: 8px 0 7px; }
 .group-head.foldable { cursor: pointer; }
 .group-head .fold { color: var(--muted); font-size: 11px; width: 26px; text-align: right; }
-/* Status circle — one control for every group: hollow / half / solid */
-.state { width: 13px; height: 13px; border-radius: 50%; flex: none; margin: 0 2px;
-  --c: var(--ink); box-shadow: inset 0 0 0 1.5px var(--c); }
-.state.recommend { --c: var(--stone-1); }
-.state.ok { --c: var(--stone-2); }
-.state.keep { --c: var(--muted); }
-.state.protected { --c: var(--muted); }
-.state.some { background: linear-gradient(90deg, var(--c) 50%, transparent 50%); }
-.state.all { background: var(--c); }
 .group-head .title { font-weight: 600; font-size: 14px; }
 .group-head .info { color: var(--muted); font-size: 12px; cursor: help; margin-left: -3px; }
 .group-head .info:hover { color: var(--ink); }
 .group-head .meta { margin-left: auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-.pill { background: none; border: 1px solid var(--line-strong); border-radius: 999px; padding: 2px 10px; font-size: 11px; color: var(--ink); white-space: nowrap; }
-.pill:hover { background: var(--line); }
 .group .rows .row:last-child { border-bottom: none; }
 .more { display: block; width: 100%; background: none; border: none; border-top: 1px solid var(--line); padding: 9px 0 6px; color: var(--muted); font-size: 12px; text-align: center; }
 .more:hover { color: var(--ink); }
 
 .rows { list-style: none; margin: 0; padding: 0; }
-.row { display: grid; grid-template-columns: 18px 20px 1fr auto; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); cursor: default; }
+.row { display: grid; grid-template-columns: 16px 18px 1fr auto; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); cursor: default; }
 .row:hover, .row.hot { background: linear-gradient(90deg, transparent, var(--line) 20%, var(--line) 80%, transparent); }
-.row img { width: 20px; height: 20px; }
+.row img { width: 18px; height: 18px; }
 .row .name { min-width: 0; }
 .row .name .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
-.tag { font-size: 10px; line-height: 16px; padding: 0 6px; border-radius: 4px; color: var(--muted); background: var(--line); white-space: nowrap; }
+.tag { cursor: help; font-size: 10px; line-height: 16px; padding: 0 6px; border-radius: 4px; color: var(--muted); background: var(--line); white-space: nowrap; }
 .tag.type { color: var(--ink); background: var(--line-strong); }
 .tag.warn { color: var(--warn); background: var(--warn-bg); }
 .tag.status { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); }
@@ -142,87 +105,93 @@ main { flex: 1; display: grid; grid-template-columns: minmax(300px, 360px) 1fr; 
 .row:hover .size { visibility: hidden; }
 .row.is-protected .row-act { visibility: visible; }
 .row.is-protected .size { visibility: hidden; }
-.group.protected { background: none; box-shadow: inset 0 0 0 1px var(--line); }
 .badge { font-size: 10px; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 0 5px; margin-left: 6px; }
 
 /* Square checkbox with a tick */
-.check { appearance: none; width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--muted); margin: 0; display: grid; place-items: center; cursor: pointer; }
-.check:hover { border-color: var(--ink); }
-.check:checked { border-color: var(--ink); background: var(--ink); }
-.check:indeterminate { border-color: var(--ink); background: var(--ink); }
-.check:indeterminate::after { content: ""; width: 8px; height: 2px; background: var(--bg); border-radius: 1px; }
-.check:checked::after { content: ""; width: 4px; height: 8px; margin-top: -2px; border: solid var(--bg); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.check { appearance: none; width: 16px; height: 16px; flex: none; border-radius: 4px; border: 1.5px solid var(--muted); margin: 0; display: grid; place-items: center; cursor: pointer; }
+.check:hover:enabled { border-color: var(--ink); }
+.check:disabled { opacity: .45; pointer-events: none; }
+.check:checked { border-color: var(--accent); background: var(--accent); }
+.check:indeterminate { border-color: var(--accent); background: var(--accent); }
+.check:indeterminate::after { content: ""; width: 8px; height: 2px; background: var(--accent-ink); border-radius: 1px; }
+.check:checked::after { content: ""; width: 4px; height: 8px; margin-top: -2px; border: solid var(--accent-ink); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 
-.panel-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 22px 18px 0; border-top: 1px solid var(--line); }
+.panel-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px 0 0; border-top: 1px solid var(--line); }
 .muted { color: var(--muted); }
-.primary { background: var(--accent); color: var(--accent-ink); border: none; border-radius: 10px; padding: 9px 18px; font-weight: 500; }
+.primary { background: var(--accent); color: var(--accent-ink); border: none; border-radius: 99px; padding: 9px 20px; font-weight: 600; }
 .primary:disabled { opacity: .35; cursor: default; }
-.ghost { background: none; border: 1px solid var(--line); border-radius: 10px; padding: 9px 18px; }
+.ghost { background: none; border: 1px solid var(--line-strong); border-radius: 99px; padding: 9px 20px; }
 
 /* Garden */
-.garden { position: relative; min-width: 0; min-height: 0; padding: 6px 14px 14px; }
-#map { width: 100%; height: 100%; display: block; }
-.stone path.body { transition: opacity .3s ease; }
-.stone { cursor: pointer; }
-.stone.recommend path.body { fill: var(--stone-1); }
-.stone.ok path.body { fill: var(--stone-2); }
-.stone.keep path.body { fill: var(--stone-3); }
+.garden { position: absolute; inset: 0; }
+#map { position: relative; width: 100%; height: 100%; display: block; overflow: visible; }
+.stone { cursor: pointer; transform-box: fill-box; transform-origin: center; transition: transform .75s var(--spring); }
+.stone.hot { transform: scale(1.03); }
 .stone.other { cursor: default; }
-.stone text { pointer-events: none; font-size: 12px; text-anchor: middle; }
-.stone text.size { font-size: 11px; opacity: .75; font-variant-numeric: tabular-nums; }
-.stone.recommend text { fill: var(--stone-1-ink); }
-.stone.ok text { fill: var(--stone-2-ink); }
-.stone.keep text { fill: var(--stone-3-ink); }
-.stone .ring { fill: none; stroke: var(--ink); stroke-width: 2; opacity: 0; transition: opacity .2s; }
-.stone.selected .ring { opacity: 1; }
-.stone:hover path.body, .stone.hot path.body { opacity: .82; }
-.stone .mark { fill: var(--ink); opacity: 0; }
-.stone.selected .mark { opacity: 1; }
+.stone path.body { stroke: transparent; stroke-width: 1.3; transition: fill .25s, stroke .25s; }
+/* The edge keeps two pale stones apart when one grows under the pointer */
+.stone.recommend:not(.selected) path.body { fill: color-mix(in srgb, #eec25a var(--tone), #fff2bf); stroke: var(--bg); stroke-width: 2; }
+.stone.ok path.body { fill: #342812; stroke: #b99f5466; }
+.stone.keep path.body { fill: #1a140a; stroke: #b99f5433; }
+.stone text { pointer-events: none; font-family: var(--serif); font-weight: 300; text-anchor: middle; }
+.stone text.size { opacity: .8; }
+.stone.recommend text { fill: var(--accent-ink); }
+.stone.ok text { fill: var(--ink); }
+.stone.keep text { fill: #b9b19b; }
+/* Selected: the stone turns clear, as if already emptied, with a yellow edge */
+.stone.selected path.body { fill: var(--hollow); stroke: var(--accent); }
+.stone.selected text { fill: #ffeeb1; }
+/* A few clear stars. The twinkle has few steps, so it costs little */
+.stone .stars { fill: #ffe9a6; pointer-events: none; animation: twinkle 3.5s steps(16) infinite alternate; }
+.stone.recommend .stars { fill: #fff; }
+.stone.selected .stars { fill: var(--accent); }
+@keyframes twinkle { from { opacity: .25; } }
 
-/* Free space column */
-.free-area path { fill: none; }
-.free-area path.edge { stroke: var(--line-strong); stroke-width: 1.2; }
-.free-area path.rake { stroke: var(--sand); stroke-width: 1; }
-.free-area text { text-anchor: middle; fill: var(--ink); pointer-events: none; }
+/* The sky (stars, and what cleaned stones leave) is drawn behind the stones by sky.js */
+#sky { position: absolute; inset: 0; width: 100%; height: 100%; }
+.free-area path { fill: transparent; }
+/* The outline keeps stars from touching the letters */
+.free-area text, .gone text { text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: var(--bg); stroke-width: 8px; stroke-linejoin: round; }
+.free-area text { fill: var(--ink); }
 .free-area .free-label { font-size: 12px; fill: var(--muted); }
-.free-area .free-num { font-size: 26px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.free-area .free-num { font-size: 26px; font-weight: 200; font-variant-numeric: tabular-nums; }
 .free-area .free-after { font-size: 11px; fill: var(--muted); }
-
-/* Raked sand where a stone was cleaned */
-.sand path { fill: none; stroke: var(--sand); stroke-width: 1; }
-.sand text { fill: var(--muted); font-size: 11px; text-anchor: middle; }
-.sand .appear { animation: rake 1.2s ease both; }
-@keyframes rake { from { opacity: 0; } to { opacity: 1; } }
-.stone.leaving { animation: sink .5s ease forwards; }
-@keyframes sink { to { opacity: 0; transform: scale(.92); } }
-.stone { transform-box: fill-box; transform-origin: center; }
-.stone.new { animation: settle .45s ease both; }
+.free-area.all-clean .free-label { font-size: 15px; }
+.free-area.all-clean .free-num { font-size: 64px; }
+.free-area.all-clean { animation: fade-in 1.6s ease backwards; }
+.gone { animation: fade-in .8s ease backwards; }
+.gone text { fill: var(--muted); font-size: 11px; }
+@keyframes fade-in { from { opacity: 0; } }
+.stone.new { animation: settle .45s ease backwards; }
 @keyframes settle { from { opacity: 0; transform: scale(.94); } }
 
-.tooltip { position: fixed; z-index: 10; pointer-events: none; background: var(--ink); color: var(--bg); border-radius: 8px; padding: 8px 11px; font-size: 12px; max-width: 300px; box-shadow: 0 8px 24px #0004; }
+.tooltip { position: fixed; z-index: 10; pointer-events: none; background: #1a170ef5; border: 1px solid var(--line-strong); border-radius: 14px; padding: 8px 11px; font-size: 12px; max-width: 300px; box-shadow: 0 8px 24px #0004; }
 .tooltip .tt { font-weight: 500; }
 .tooltip .tr { opacity: .8; font-size: 12px; margin-top: 3px; }
 .tooltip .tp { opacity: .55; font-size: 10px; margin-top: 4px; word-break: break-all; white-space: pre-line; }
 
 /* Empty state: a stone-shaped scan button inside raked circles */
-.empty-garden { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; color: var(--muted); }
+.empty-garden { position: absolute; inset: 0 0 0 342px; display: grid; place-content: center; justify-items: center; color: var(--muted); }
 .empty-garden .rake { grid-area: 1 / 1; width: 300px; height: 300px; }
-.empty-garden .rake circle { fill: none; stroke: var(--sand); stroke-width: 1; }
+.empty-garden .rake circle { fill: none; stroke: var(--accent); stroke-opacity: .2; stroke-width: 1; }
 .big-scan {
   grid-area: 1 / 1; align-self: center;
   width: 150px; height: 150px; border: none;
   border-radius: 46% 54% 50% 50% / 52% 46% 54% 48%;
-  background: var(--stone-1); color: var(--stone-1-ink);
+  background: var(--accent); color: var(--accent-ink);
   font-size: 17px; font-weight: 500; letter-spacing: .04em;
   box-shadow: 0 10px 30px #0003;
   transition: transform .2s ease, box-shadow .2s ease;
 }
-.big-scan:hover { transform: scale(1.04); box-shadow: 0 14px 40px #0004; }
+.empty-garden #scanRing { stroke: var(--accent); stroke-opacity: 1; stroke-width: 2; stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; transition: stroke-dasharray .2s; visibility: hidden; }
+.empty-garden p { height: 1.5em; }
+.big-scan:disabled { cursor: default; font-variant-numeric: tabular-nums; }
+.big-scan:hover:enabled { transform: scale(1.04); box-shadow: 0 14px 40px #0004; }
 .big-scan:active { transform: scale(.98); }
 .empty-garden p { margin: 22px 0 0; font-size: 12px; }
 
-dialog { border: none; border-radius: 16px; padding: 22px 24px; background: var(--bg); color: var(--ink); width: 400px; box-shadow: 0 20px 60px #0006; }
-dialog::backdrop { background: #0005; }
+dialog { border: 1px solid var(--line-strong); border-radius: 20px; padding: 22px 24px; background: #17140d; color: var(--ink); width: 400px; box-shadow: 0 20px 60px #0006; }
+dialog::backdrop { background: #000a; }
 dialog h2 { font-size: 16px; font-weight: 600; margin: 0 0 12px; }
 .confirm-list { list-style: none; margin: 0; padding: 0; }
 .confirm-sec { padding: 10px 0; border-top: 1px solid var(--line); }
@@ -236,3 +205,5 @@ dialog h2 { font-size: 16px; font-weight: 600; margin: 0 0 12px; }
 .confirm-items li.is-running { color: var(--muted); }
 .confirm-note { margin: 10px 0 0; font-size: 12px; color: var(--warn); }
 .dialog-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+
+@media (prefers-reduced-motion: reduce) { .stone { transition: none; } .stone .stars, .free-area, .gone { animation: none; } }

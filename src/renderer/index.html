@@ -39,14 +39,16 @@
     </aside>
 
     <section class="garden" id="garden">
+      <canvas id="sky" aria-hidden="true"></canvas>
       <svg id="map" role="img" aria-label="缓存占用图"></svg>
       <div id="emptyGarden" class="empty-garden">
         <svg viewBox="0 0 240 240" class="rake" aria-hidden="true">
           <circle cx="120" cy="120" r="112" /><circle cx="120" cy="120" r="96" />
           <circle cx="120" cy="120" r="80" />
+          <circle id="scanRing" cx="120" cy="120" r="112" pathLength="1" />
         </svg>
         <button id="bigScanBtn" class="big-scan">开始扫描</button>
-        <p>扫描缓存、日志和开发工具缓存，扫描不会删除任何东西</p>
+        <p id="scanNote">扫描缓存、日志和开发工具缓存，扫描不会删除任何东西</p>
       </div>
     </section>
   </main>
@@ -64,6 +66,7 @@
   </dialog>
 
   <script src="stones.js"></script>
+  <script src="sky.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

@@ -24,7 +24,7 @@ function createWindow() {
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 16, y: 13 },
     // Match the CSS background so there's no white flash on launch
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1c1b19' : '#ece6da',
+    backgroundColor: '#090805',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -137,5 +137,6 @@ ipcMain.handle('protect:save', (_e, ids) => protect.save(protectFile(), ids));
 // Free / total space on the startup disk.
 ipcMain.handle('disk', diskFree);
 
+nativeTheme.themeSource = 'dark'; // the interface is dark only
 app.whenReady().then(createWindow);
 app.on('window-all-closed', () => app.quit());

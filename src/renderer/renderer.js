@@ -10,7 +10,7 @@ if (!window.cleaner) {
 const SVGNS = 'http://www.w3.org/2000/svg';
 const MAX_STONES = 28;
 // 推荐清理 and 可以清理 offer select-all and always stay open, so every ticked
-// row stays visible. 不建议 is folded by default (its status circle still
+// row stays visible. 不建议 is folded by default (its box still
 // shows if anything inside is ticked). desc shows on hover.
 const LEVELS = [
   { key: 'recommend', title: '推荐清理', selectAll: true,
@@ -21,32 +21,32 @@ const LEVELS = [
     desc: 'macOS 系统缓存，系统会自己管理，清理收益很小。勾选的话会移到废纸篓' },
 ];
 
-// Chips shown under each name; the full sentence (item.reason) appears on hover.
+// Chips shown under each name; desc appears on hover.
 // The first tag says what the folder IS; warnings and status follow.
-// (Whether to delete is the group; what it costs is in the hover text.)
+// (Whether to delete is the group; the full reason shows on the item's stone.)
 const TAGS = {
-  installer: { label: '安装包', tone: 'type' },
-  download: { label: '下载缓存', tone: 'type' },
-  build: { label: '编译缓存', tone: 'type' },
-  oldversion: { label: '旧版本', tone: 'type' },
-  crash: { label: '崩溃报告', tone: 'type' },
-  log: { label: '日志', tone: 'type' },
-  web: { label: '网页缓存', tone: 'type' },
-  image: { label: '图片缓存', tone: 'type' },
-  network: { label: '网络缓存', tone: 'type' },
-  chat: { label: '聊天缓存', tone: 'type' },
-  appcache: { label: 'App 缓存', tone: 'type' },
-  toolcache: { label: '工具缓存', tone: 'type' },
-  model: { label: 'AI 模型', tone: 'type' },
-  runtime: { label: '运行环境', tone: 'type' },
-  system: { label: '系统缓存', tone: 'type' },
+  installer: { label: '安装包', tone: 'type', desc: 'App 自动更新时下载的安装包，装好后就没用了' },
+  download: { label: '下载缓存', tone: 'type', desc: '开发工具下载的安装包和依赖，下次用到会自动重新下载' },
+  build: { label: '编译缓存', tone: 'type', desc: '编译时生成的中间文件，下次编译会重新生成' },
+  oldversion: { label: '旧版本', tone: 'type', desc: 'Homebrew 升级后留下的旧版本，正在用的版本不受影响' },
+  crash: { label: '崩溃报告', tone: 'type', desc: 'App 崩溃时留下的报告，删了没影响' },
+  log: { label: '日志', tone: 'type', desc: '运行日志，删了没影响' },
+  web: { label: '网页缓存', tone: 'type', desc: '网页、图片和脚本的缓存，删了第一次打开会慢一点' },
+  image: { label: '图片缓存', tone: 'type', desc: '缩略图、封面这类图片，删了会重新下载' },
+  network: { label: '网络缓存', tone: 'type', desc: 'App 联网时存下的数据，删了会重新获取' },
+  chat: { label: '聊天缓存', tone: 'type', desc: '聊天 App 的缓存，删了下次打开会慢一点' },
+  appcache: { label: 'App 缓存', tone: 'type', desc: 'App 自己的缓存，下次打开时重建' },
+  toolcache: { label: '工具缓存', tone: 'type', desc: '命令行工具的缓存，需要时会重建' },
+  model: { label: 'AI 模型', tone: 'type', desc: '下载的 AI 模型，删了要重新下载，可能很大很慢' },
+  runtime: { label: '运行环境', tone: 'type', desc: '工具正在使用的运行环境，删了下次启动会重新下载' },
+  system: { label: '系统缓存', tone: 'type', desc: 'macOS 系统组件的缓存，系统会自己管理' },
   // warnings
-  orphan: { label: '未找到 App', tone: 'warn' },
-  media: { label: '含聊天图片', tone: 'warn' },
-  maybechat: { label: '可能含聊天文件', tone: 'warn' },
+  orphan: { label: '未找到 App', tone: 'warn', desc: '没找到对应的 App，可能是已卸载 App 的残留' },
+  media: { label: '含聊天图片', tone: 'warn', desc: '里面有较多图片或视频，可能是聊天原图，过期的原图删了可能找不回' },
+  maybechat: { label: '可能含聊天文件', tone: 'warn', desc: '没法检查内容，里面可能有收到的图片和文件' },
   // status
-  running: { label: '运行中', tone: 'status' },
-  partial: { label: '部分无权限', tone: 'status' },
+  running: { label: '运行中', tone: 'status', desc: 'App 正在运行，清理时会跳过。先退出它，再重新扫描' },
+  partial: { label: '部分无权限', tone: 'status', desc: '有些文件夹没有权限读取，实际大小可能更大' },
 };
 
 const STATUS_TAGS = new Set(['running', 'partial']);
@@ -63,6 +63,7 @@ const state = {
   cleaning: false,
   seenStones: new Set(),
   hot: null,
+  cleanSince: 0,      // when the last stone was cleaned (0 = some are left)
   protected: new Set(), // row keys the user protected (saved on disk)
   protectError: null,   // protect list unreadable → cleaning is disabled
   lastResult: null,     // summary line after cleaning
@@ -166,25 +167,18 @@ function renderGroups() {
 
     const g = el('div', `group ${lvl.key}`);
     const head = el('div', 'group-head');
-    // Status circle: hollow = none ticked, half = some, solid = all
-    const status = nSel === 0 ? 'none' : nSel === list.length ? 'all' : 'some';
-    const circle = el('span', `state ${lvl.key} ${status}`);
-    circle.title = { none: '未选择', some: `已选 ${nSel} 项`, all: '已全选' }[status];
+    // The box ticks or clears the whole group. 不建议 only shows its state: pick those one by one
+    const tick = groupCheck(nSel === list.length, nSel > 0 && nSel < list.length, !lvl.selectAll);
+    tick.ariaLabel = `全选${lvl.title}`;
+    tick.onclick = (e) => e.stopPropagation();
+    tick.onchange = () => {
+      list.forEach((i) => (nSel === list.length ? state.selected.delete(i.id) : state.selected.add(i.id)));
+      renderAll();
+    };
     const info = el('span', 'info', 'ⓘ');
     info.onmousemove = (e) => showTip(e, lvl.title, `${list.length} 项`, lvl.desc);
     info.onmouseleave = hideTip;
-    head.append(circle, el('span', 'title', lvl.title), info);
-    if (lvl.selectAll) {
-      const allOn = status === 'all';
-      const pill = el('button', 'pill', allOn ? '取消全选' : '全选');
-      pill.onclick = (e) => {
-        e.stopPropagation();
-        list.forEach((i) => (allOn ? state.selected.delete(i.id) : state.selected.add(i.id)));
-        renderAll();
-      };
-      head.append(pill);
-    }
-    head.append(el('span', 'meta', fmt(sum(list))));
+    head.append(tick, el('span', 'title', lvl.title), info, el('span', 'meta', fmt(sum(list))));
     const open = !lvl.foldable || state.keepOpen;
     if (lvl.foldable) {
       head.classList.add('foldable');
@@ -215,13 +209,17 @@ function renderGroups() {
     const info = el('span', 'info', 'ⓘ');
     info.onmousemove = (e) => showTip(e, '已保护', `${prot.length} 项`, '保护的项目永远不会被清理，也不会出现在石头图和统计里');
     info.onmouseleave = hideTip;
-    head.append(el('span', 'state protected none'), el('span', 'title', '已保护'), info, el('span', 'meta', fmt(sum(prot))));
+    head.append(groupCheck(false, false, true), el('span', 'title', '已保护'), info, el('span', 'meta', fmt(sum(prot))));
     g.append(head);
     const ul = el('ul', 'rows');
     for (const it of prot) ul.append(row(it, { isProtected: true }));
     g.append(ul);
     box.append(g);
   }
+}
+
+function groupCheck(checked, some, disabled) {
+  return Object.assign(el('input', 'check'), { type: 'checkbox', checked, indeterminate: some, disabled });
 }
 
 async function setProtected(id, on) {
@@ -254,21 +252,20 @@ function row(it, { isProtected = false } = {}) {
   const tags = el('div', 'tags');
   for (const key of it.tags || []) {
     const def = TAGS[key];
-    if (def) tags.append(el('span', `tag ${def.tone || ''}`, def.label));
+    if (def) tags.append(withTip(el('span', `tag ${def.tone || ''}`, def.label), def.label, def.desc));
   }
   name.append(el('div', 't', label(it)), tags);
 
   // Size, swapped for a protect / unprotect button on hover
   const end = el('div', 'end');
   const act = el('button', 'row-act', isProtected ? '取消保护' : '保护');
-  act.title = isProtected ? '重新出现在列表里，可以清理' : '永远不清理这一项，也不再显示';
+  withTip(act, act.textContent, isProtected ? '放回原来的分组，可以再次清理' : '永远不清理这一项，它会移到列表最下面的“已保护”');
   act.onclick = (e) => { e.stopPropagation(); setProtected(it.id, !isProtected); };
   end.append(el('span', 'size', fmt(it.bytes)), act);
 
   li.append(cb, icon, name, end);
   li.onmouseenter = () => setHot(it.id);
-  li.onmousemove = (e) => showTip(e, label(it), fmt(it.bytes), it.reason, it.paths);
-  li.onmouseleave = () => { setHot(null); hideTip(); };
+  li.onmouseleave = () => setHot(null);
   li.ondblclick = () => window.cleaner.reveal(it.paths[0]);
   return li;
 }
@@ -279,37 +276,47 @@ function renderGarden() {
   const { width, height } = svg.getBoundingClientRect();
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   svg.replaceChildren();
-  $('emptyGarden').hidden = state.items.size > 0 || state.scanned;
-  if (!state.items.size || width < 10) return;
+  // The map appears once, when the scan is done; until then only the progress shows
+  $('emptyGarden').hidden = !state.scanning && state.scanned;
+  if (state.scanning || !state.items.size || width < 10) { window.Sky.show({ stars: [], gone: [] }, width, height); return; }
 
   // Biggest folders get their own stone; the rest gather into one "其他" stone per level.
   const all = [...state.items.values()].filter((i) => !state.protected.has(i.id)).sort((a, b) => b.bytes - a.bytes);
-  const nodes = all.slice(0, MAX_STONES).map((it) => ({ value: it.bytes, it }));
+  const nodes = all.slice(0, MAX_STONES).map((it) => ({ id: it.id, value: it.bytes, it }));
   for (const lvl of LEVELS) {
     const rest = all.slice(MAX_STONES).filter((i) => i.level === lvl.key && !i.cleaned);
-    if (rest.length) nodes.push({ value: sum(rest), other: { level: lvl.key, count: rest.length, bytes: sum(rest) } });
+    if (rest.length) nodes.push({ id: 'other-' + lvl.key, value: sum(rest), other: { level: lvl.key, count: rest.length, bytes: sum(rest) } });
   }
   nodes.sort((a, b) => b.value - a.value);
 
-  // Free space gets its own column on the right. It isn't drawn to scale —
+  // Free space is the sky above the stones. It isn't drawn to scale —
   // at 10x+ the cache total it would shrink every stone to a dot.
-  let mapW = width;
-  if (state.disk) {
-    const freeW = Math.max(170, Math.round(width * 0.24));
-    mapW = width - freeW;
-    svg.append(freeArea({ x: mapW, y: 0, w: freeW, h: height }));
-  }
+  const panel = document.querySelector('.panel');
+  const space = window.Stones.room(width, height, { r: panel.offsetLeft + panel.offsetWidth + 28, b: panel.offsetTop + panel.offsetHeight + 36 });
+  const allClean = !live().length, stars = [], gone = [];
+  state.cleanSince = allClean ? state.cleanSince || performance.now() : 0;
+  if (state.disk) svg.append(freeArea(space.sky, stars, allClean && { width, height }));
 
-  for (const cell of window.Stones.squarify(nodes, 0, 0, mapW, height)) {
+  const cells = window.Stones.layout(nodes, space);
+  const bright = cells.filter((c) => (c.it || c.other).level === 'recommend');
+  let fresh = 0;
+  for (const cell of cells) {
     const seed = cell.it ? cell.it.id : 'other-' + cell.other.level;
-    const d = window.Stones.stonePath(cell, 5, seed);
+    const d = window.Stones.stonePath(cell);
     if (!d) continue;
-    if (cell.it && cell.it.cleaned) svg.append(sand(cell, seed));
-    else svg.append(stone(cell, d, seed));
+    if (cell.it && cell.it.cleaned) {
+      // Stones cleaned together go one after another
+      if (!cell.it.goneAt) cell.it.goneAt = performance.now() + 90 * fresh++;
+      gone.push({ cell, bytes: cell.it.bytes, at: cell.it.goneAt, trashed: cell.it.cleaned === 'trashed' });
+      if (!allClean) svg.append(goneLabel(cell));
+    }
+    else svg.append(stone(cell, d, seed, bright.indexOf(cell) / Math.max(1, bright.length - 1)));
   }
+  window.Sky.show({ stars, gone, panel: space.panel }, width, height);
 }
 
-function stone(cell, d, seed) {
+// tone: 0..1, from pale moonlight (biggest) to gold, for 推荐清理 stones
+function stone(cell, d, seed, tone) {
   const it = cell.it;
   const level = it ? it.level : cell.other.level;
   const g = svgEl('g', { class: `stone ${level}` });
@@ -319,18 +326,19 @@ function stone(cell, d, seed) {
   if (!state.seenStones.has(seed)) { g.classList.add('new'); state.seenStones.add(seed); }
   g.dataset.id = it ? it.id : '';
 
-  const ringD = window.Stones.stonePath(cell, 1.5, seed);
-  if (ringD) g.append(svgEl('path', { d: ringD, class: 'ring' }));
+  g.style.setProperty('--tone', `${tone * 100}%`);
   g.append(svgEl('path', { d, class: 'body' }));
 
   const name = it ? label(it) : `其他 ${cell.other.count} 项`;
   const bytes = it ? it.bytes : cell.other.bytes;
+  g.append(...stoneStars(cell, bytes));
   const cx = cell.x + cell.w / 2, cy = cell.y + cell.h / 2;
   if (cell.w > 70 && cell.h > 44) {
-    g.append(svgEl('text', { x: cx, y: cy - 2 }, clip(name, cell.w)));
-    g.append(svgEl('text', { x: cx, y: cy + 15, class: 'size' }, fmt(bytes)));
+    const size = fitSize(name, cell.w * 0.9 - 8);
+    g.append(svgEl('text', { x: cx, y: cy - 2, 'font-size': size }, clip(name, cell.w - 10, size)));
+    g.append(svgEl('text', { x: cx, y: cy + Math.max(14, size * 0.95), class: 'size', 'font-size': Math.max(11, size * 0.72) }, fmt(bytes)));
   } else if (cell.w > 64 && cell.h > 26) {
-    g.append(svgEl('text', { x: cx, y: cy + 4, class: 'size' }, fmt(bytes)));
+    g.append(svgEl('text', { x: cx, y: cy + 4, class: 'size', 'font-size': 11 }, fmt(bytes)));
   }
 
   g.onmousemove = (e) => showTip(e, name, fmt(bytes), it ? it.reason : '较小的缓存合在一起，可以在左边列表里逐项选择', it && it.paths);
@@ -342,51 +350,68 @@ function stone(cell, d, seed) {
   return g;
 }
 
-// A cleaned stone leaves raked sand: concentric outlines of its old shape.
-function sand(cell, seed) {
-  const g = svgEl('g', { class: 'sand' });
-  const inner = svgEl('g', { class: state.seenStones.has('sand-' + seed) ? '' : 'appear' });
-  state.seenStones.add('sand-' + seed);
-  const steps = Math.max(2, Math.min(6, Math.floor(Math.min(cell.w, cell.h) / 18)));
-  for (let k = 0; k < steps; k++) {
-    const inset = 5 + k * (Math.min(cell.w, cell.h) / 2 - 8) / steps;
-    const d = window.Stones.stonePath(cell, inset, seed);
-    if (d) inner.append(svgEl('path', { d }));
-  }
-  g.append(inner);
-  if (cell.w > 70 && cell.h > 30) {
+// One star stands for this much space: 1 GB, or more on a disk with lots free
+function starUnit() {
+  const free = state.disk ? state.disk.free / 1e9 : 0;
+  return [1, 2, 5, 10, 20, 50].find((gb) => free / gb <= 420) * 1e9 || 100e9;
+}
+
+// A few clear stars on a stone, in three groups that twinkle at their own pace
+function stoneStars(cell, bytes) {
+  const stars = window.Sky.dust(cell, bytes).filter((m) => m.lit);
+  return [0, 1, 2].map((k) => {
+    const path = svgEl('path', { class: 'stars', d: stars.filter((_, i) => i % 3 === k).map((m) => window.Sky.glintPath(m.x, m.y, m.r)).join('') });
+    path.style.animationDelay = `${-performance.now() - k * 2300}ms`; // redrawing must not restart the twinkle
+    return path;
+  });
+}
+
+// What a cleaned stone gave back, written where it was. Its dust is drawn by sky.js.
+function goneLabel(cell) {
+  const g = svgEl('g', { class: 'gone' });
+  g.style.animationDelay = `${cell.it.goneAt - performance.now()}ms`; // fades in once, not on every redraw
+  if (cell.w > 70 && cell.h > 24) {
     const verb = cell.it.cleaned === 'trashed' ? '已移到废纸篓' : '已释放';
     g.append(svgEl('text', { x: cell.x + cell.w / 2, y: cell.y + cell.h / 2 + 4 }, `${verb} ${fmt(cell.it.bytes)}`));
   }
   return g;
 }
 
-// Free disk space: raked sand around an empty centre, with the figure in it.
-function freeArea(cell) {
-  const free = state.disk.free;
+// Free disk space: a sky of stars with the figure in it. What the selection
+// would free shows as extra yellow stars. Once everything is clean (`whole` is
+// the map's size) the sky is all there is, and the figure takes the middle.
+function freeArea(sky, stars, whole) {
+  const free = state.disk.free, unit = starUnit();
   const selBytes = sum(selectedItems().filter((i) => willDelete(i) && !i.appRunning));
-  const g = svgEl('g', { class: 'free-area' });
-  const seed = 'free-space';
-  const steps = 7;
-  for (let k = 0; k < steps; k++) {
-    const inset = 5 + k * (Math.min(cell.w, cell.h) / 2 - 64) / steps; // leave room for the figure
-    const d = window.Stones.stonePath(cell, inset, seed);
-    if (d) g.append(svgEl('path', { d, class: k === 0 ? 'edge' : 'rake' }));
-  }
-  const cx = cell.x + cell.w / 2, cy = cell.y + cell.h / 2;
-  g.append(svgEl('text', { x: cx, y: cy - 14, class: 'free-label' }, '可用'));
-  g.append(svgEl('text', { x: cx, y: cy + 14, class: 'free-num' }, fmtPrecise(free)));
-  if (selBytes) g.append(svgEl('text', { x: cx, y: cy + 36, class: 'free-after' }, `清理后 +${fmt(selBytes)}`));
+  const g = svgEl('g', { class: `free-area${whole ? ' all-clean' : ''}` });
+  if (whole) g.style.animationDelay = `${state.cleanSince + 800 - performance.now()}ms`;
+  // The figure sits where the triangle is wide
+  const cx = whole ? whole.width * 0.58 : sky[0][0] + (sky[1][0] - sky[0][0]) * 0.36;
+  const cy = whole ? whole.height * 0.44 : sky[0][1] + (sky[2][1] - sky[0][1]) * 0.25;
+  const now = Math.round(free / unit), more = selBytes ? Math.max(1, Math.round(selBytes / unit)) : 0;
+  g.append(svgEl('path', { d: whole ? `M0 0H${whole.width}V${whole.height}H0Z` : `M${sky.map((p) => p.join(' ')).join('L')}Z` }));
+  stars.push(...window.Stones.scatter(sky, now + more, { x: cx - 85, y: cy - 42, w: 170, h: 92 }).map(([x, y], i) => [x, y, i >= now]));
+  g.append(svgEl('text', { x: cx, y: cy - (whole ? 44 : 14), class: 'free-label' }, whole ? '都清理干净了' : '可用'));
+  g.append(svgEl('text', { x: cx, y: cy + 16, class: 'free-num' }, fmtPrecise(free)));
+  if (selBytes) g.append(svgEl('text', { x: cx, y: cy + 38, class: 'free-after' }, `清理后 +${fmt(selBytes)}`));
   const ratio = Math.round(free / Math.max(1, sum(live())));
   g.onmousemove = (e) => showTip(e, '磁盘可用空间', fmt(free),
-    `磁盘共 ${fmt(state.disk.total)}。这一块不按比例画，实际约是缓存总量的 ${ratio} 倍`);
+    `磁盘共 ${fmt(state.disk.total)}。一颗星约 ${unit / 1e9} GB。这一块不按比例画，实际约是缓存总量的 ${ratio} 倍`);
   g.onmouseleave = hideTip;
   return g;
 }
 
-function clip(text, width) {
-  const max = Math.max(3, Math.floor((width - 16) / 12));
-  return text.length > max ? text.slice(0, max - 1) + '…' : text;
+// Stone names: 11 to 20px depending on the room, cut short only if 11px is too wide
+const pen = document.createElement('canvas').getContext('2d');
+function textWidth(text, size) {
+  pen.font = `300 ${size}px ui-serif, "New York", "Songti SC", serif`;
+  return pen.measureText(text).width;
+}
+const fitSize = (text, room) => Math.max(11, Math.min(20, room / 6, (12 * room) / textWidth(text, 12)));
+function clip(text, room, size) {
+  if (textWidth(text, size) <= room + 1) return text;
+  while (text.length > 2 && textWidth(text + '…', size) > room) text = text.slice(0, -1);
+  return text + '…';
 }
 
 // ---------- interaction ----------
@@ -402,10 +427,16 @@ function setHot(id) {
   document.querySelectorAll(`[data-id="${CSS.escape(id)}"]`).forEach((n) => n.classList.add('hot'));
 }
 
-// One floating tooltip for the whole window (list rows and stones).
+function withTip(node, title, text) {
+  node.onmousemove = (e) => showTip(e, title, '', text);
+  node.onmouseleave = hideTip;
+  return node;
+}
+
+// One floating tooltip for the whole window.
 function showTip(e, title, size, reason, paths) {
   const tip = $('tooltip');
-  tip.replaceChildren(el('div', 'tt', `${title} · ${size}`), el('div', 'tr', reason));
+  tip.replaceChildren(el('div', 'tt', size ? `${title} · ${size}` : title), el('div', 'tr', reason));
   if (paths && paths.length) {
     const short = paths.map((p) => p.replace(/^\/Users\/[^/]+/, '~'));
     tip.append(el('div', 'tp', (paths.length > 1 ? `${paths.length} 个文件夹：\n` : '') + short.join('\n')));
@@ -431,14 +462,17 @@ function renderAll() {
   renderFooter();
 }
 
-let queued = false;
-function queueRender() {
-  if (queued) return;
-  queued = true;
-  requestAnimationFrame(() => { queued = false; renderAll(); });
+// ---------- scanning ----------
+function renderScan() {
+  const { done, total, current } = state.progress;
+  const share = state.scanning && total ? done / total : 0;
+  $('scanRing').style.strokeDasharray = `${share} 1`;
+  $('scanRing').style.visibility = share ? 'visible' : 'hidden';
+  $('bigScanBtn').disabled = state.scanning;
+  $('bigScanBtn').textContent = state.scanning ? `${Math.round(share * 100)}%` : '开始扫描';
+  $('scanNote').textContent = !state.scanning ? '扫描缓存、日志和开发工具缓存，扫描不会删除任何东西' : current ? `正在扫描 ${current}` : '正在准备…';
 }
 
-// ---------- scanning ----------
 // Folders of the same app with the same type become one row, e.g. Chrome's
 // "Google" and "com.google.Chrome" web caches. Different types stay apart
 // (ChatGPT's installer is recommended, its web cache isn't).
@@ -461,12 +495,12 @@ window.cleaner.onItem((it) => {
   } else {
     state.items.set(key, { ...it, id: key, paths: [it.path], pathBytes: { [it.path]: it.bytes } });
   }
-  queueRender();
 });
 window.cleaner.onProgress((p) => {
   if (!state.scanning) return;
   state.progress = p;
   renderHero();
+  renderScan();
 });
 
 async function startScan() {
@@ -477,12 +511,15 @@ async function startScan() {
   $('scanBtn').hidden = true;
   $('cancelBtn').hidden = false;
   renderAll();
+  renderScan();
 
   const [res, disk] = await Promise.all([window.cleaner.startScan(), window.cleaner.diskSpace()]);
+  window.Stones.forget(); // everything is found: settle the map once
   Object.assign(state, { scanning: false, scanned: true, disk });
   $('scanBtn').hidden = false;
   $('scanBtn').textContent = '重新扫描';
   $('cancelBtn').hidden = true;
+  renderScan();
   renderAll();
   if (!res.ok) $('summary').textContent = `扫描出错：${res.error}`;
   else if (res.cancelled) $('summary').textContent = '扫描已停止，下面是已经找到的部分。';
@@ -557,7 +594,7 @@ async function runClean() {
     }
   }
   for (const it of targets) {
-    // Every folder done → the stone turns to sand; partly done → keeps the rest
+    // Every folder done → the stone turns to stars; partly done → keeps the rest
     if (!it.paths.length) { it.cleaned = it.cleanedAs; state.selected.delete(it.id); }
     else it.bytes = it.paths.reduce((s2, p) => s2 + (it.pathBytes[p] || 0), 0);
   }
