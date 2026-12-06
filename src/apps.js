@@ -2,6 +2,7 @@
 // matched back to the app that owns them.
 const { execFile } = require('node:child_process');
 const path = require('node:path');
+const fs = require('node:fs/promises');
 
 function run(cmd, args) {
   return new Promise((resolve) => {
@@ -97,4 +98,74 @@ function parseRunning(out) {
   return running;
 }
 
-module.exports = { buildAppIndex, matchApp, addApp, runningAppPaths, parseRunning };
+// Processes running from inside an app: [{ pid, uid }]
+function appProcesses(appPath) {
+  return new Promise((resolve) => {
+    execFile('ps', ['-axo', 'pid=,uid=,comm='], { maxBuffer: 16 * 1024 * 1024 }, (err, stdout) => {
+      if (err || !stdout) return resolve(null);
+      const out = [];
+      for (const line of stdout.split('\n')) {
+        const m = line.match(/^\s*(\d+)\s+(\d+)\s+(.*)$/);
+        if (m && m[3].startsWith(appPath + '/')) out.push({ pid: Number(m[1]), uid: Number(m[2]) });
+      }
+      resolve(out);
+    });
+  });
+}
+
+// launchd jobs that start programs inside an app and would start them again
+// if they were simply killed (KeepAlive). { gui: [labels], system: [labels] }
+//   gui: the user's own session (from /Library/LaunchAgents, ~/Library/LaunchAgents,
+//        the app's Contents/Library/LaunchAgents, or running now from inside the app)
+//   system: from /Library/LaunchDaemons or the app's Contents/Library/LaunchDaemons
+const LABEL = /^[\w.-]+$/;
+async function launchLabels(appPath) {
+  const run = (cmd, args) => new Promise((resolve) => execFile(cmd, args, { maxBuffer: 16 * 1024 * 1024 }, (e, out) => resolve(e ? '' : String(out))));
+  const inside = (p) => p.startsWith(appPath + '/');
+  const fromDir = async (dir, inBundle) => {
+    let names = [];
+    try { names = await fs.readdir(dir); } catch {}
+    const out = [];
+    for (const n of names.filter((x) => x.endsWith('.plist'))) {
+      const f = path.join(dir, n);
+      const get = async (k) => (await run('plutil', ['-extract', k, 'raw', '-o', '-', f])).trim();
+      const label = await get('Label');
+      const prog = (await get('Program')) || (await get('ProgramArguments.0'));
+      if (LABEL.test(label) && (inBundle || inside(prog))) out.push(label);
+    }
+    return out;
+  };
+  const home = require('node:os').homedir();
+  const gui = [
+    ...(await fromDir('/Library/LaunchAgents')), ...(await fromDir(path.join(home, 'Library', 'LaunchAgents'))),
+    ...(await fromDir(path.join(appPath, 'Contents', 'Library', 'LaunchAgents'), true)),
+  ];
+  const pids = new Set(((await appProcesses(appPath)) || []).map((p) => String(p.pid)));
+  for (const line of (await run('launchctl', ['list'])).split('\n')) {
+    const [pid, , label] = line.split('\t');
+    if (pids.has(pid) && LABEL.test(label || '')) gui.push(label);
+  }
+  const system = [...(await fromDir('/Library/LaunchDaemons')), ...(await fromDir(path.join(appPath, 'Contents', 'Library', 'LaunchDaemons'), true))];
+  return { gui: [...new Set(gui)], system: [...new Set(system)] };
+}
+
+// Quits the user's own processes of an app: first tells launchd to stop
+// restarting them, then asks them to stop, then forces them after a few
+// seconds. Returns how many are still running.
+async function quitProcesses(appPath, wait = 5000) {
+  const mine = async () => ((await appProcesses(appPath)) || [{ pid: 0 }]).filter((p) => p.uid === process.getuid());
+  const signal = (list, sig) => { for (const p of list) { try { process.kill(p.pid, sig); } catch {} } };
+  for (const label of (await launchLabels(appPath)).gui) {
+    await new Promise((r) => execFile('launchctl', ['bootout', `gui/${process.getuid()}/${label}`], () => r()));
+  }
+  signal(await mine(), 'SIGTERM');
+  for (let t = 0; t < wait; t += 250) {
+    await new Promise((r) => setTimeout(r, 250));
+    if (!(await mine()).length) return 0;
+  }
+  signal(await mine(), 'SIGKILL');
+  await new Promise((r) => setTimeout(r, 500));
+  return (await mine()).length;
+}
+
+module.exports = { buildAppIndex, matchApp, addApp, runningAppPaths, parseRunning, appProcesses, launchLabels, quitProcesses };

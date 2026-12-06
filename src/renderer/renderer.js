@@ -252,7 +252,9 @@ function row(it, { isProtected = false } = {}) {
   const tags = el('div', 'tags');
   for (const key of it.tags || []) {
     const def = TAGS[key];
-    if (def) tags.append(withTip(el('span', `tag ${def.tone || ''}`, def.label), def.label, def.desc));
+    if (!def) continue;
+    const tag = withTip(el('span', `tag ${def.tone || ''}`, def.label), def.label, def.desc);
+    tags.append(tag);
   }
   name.append(el('div', 't', label(it)), tags);
 

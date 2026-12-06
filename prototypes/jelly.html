@@ -24,7 +24,7 @@
   .hint { color: var(--muted); font-size: 11px; margin-top: 6px; }
   .legend { position: fixed; left: 14px; top: 12px; display: flex; gap: 14px; font-size: 11px; color: var(--muted); }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 4px; margin-right: 5px; vertical-align: -1px; }
-  .summary { position: fixed; left: 14px; bottom: 10px; font-size: 11px; color: var(--muted); pointer-events: none; }
+  .summary { position: fixed; left: 14px; top: 32px; font-size: 11px; color: var(--muted); pointer-events: none; }
   .tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--bg); padding: 6px 9px; border-radius: 8px; font-size: 12px; max-width: 260px; }
 </style>
 </head>
@@ -146,6 +146,8 @@ const N = 24;      // points per lump
 const BIG = 22;    // largest items that get their own lump
 const SUB = 3;     // physics substeps per frame
 const SLEEP_AFTER = 60;    // substeps of near-stillness before a lump sleeps
+const GROUNDED = 8;        // substeps a lump counts as held up after its last contact
+const AIR = 0.985;         // how much falling speed a lump keeps per substep
 const SLEEP_SPEED = 0.25;  // px per point per substep counted as "still"
 
 function rnd(seed) {
@@ -171,7 +173,9 @@ function restShape(r, seed) {
     x *= r * bend; y *= r * bend * 0.94;
     pts.push([x * Math.cos(tilt) - y * Math.sin(tilt), x * Math.sin(tilt) + y * Math.cos(tilt)]);
   }
-  return pts;
+  // Centre it: an off-centre rest shape would push the lump sideways forever
+  const mx = pts.reduce((a, p) => a + p[0], 0) / N, my = pts.reduce((a, p) => a + p[1], 0) / N;
+  return pts.map(([x, y]) => [x - mx, y - my]);
 }
 
 let bodies = [], grains = [], drops = [];
@@ -182,10 +186,18 @@ function makeBody(d, r, k) {
   const R = rnd(d.name + '#tone');
   const rest = restShape(r, d.name);
   const cx = W * 0.1 + ((k * 0.618) % 1) * W * 0.62 + (R() - 0.5) * 20;
-  const cy = -r - k * 55;
+  // start just above the screen, stacked clear of the lumps already placed
+  let cy = -r;
+  for (let moved = true; moved;) {
+    moved = false;
+    for (const b of bodies) {
+      const gap = (r + b.r) * 1.2, dx = cx - b.cx;
+      if (Math.hypot(dx, cy - b.cy) < gap - 0.01) { cy = b.cy - Math.sqrt(gap * gap - dx * dx); moved = true; }
+    }
+  }
   const tone = (R() - 0.5) * 0.08;
   return {
-    d, r, rest, tone, scale: 1, sleep: 0, cx, cy,
+    d, r, rest, tone, sleep: 0, settle: 0, ground: 0, on: new Map(), cx, cy,
     pts: rest.map(([x, y]) => ({ x: cx + x, y: cy + y, px: cx + x, py: cy + y })),
     color: shade(levelColor(d.level), tone),
   };
@@ -263,18 +275,27 @@ function inside(b, x, y) {
   }
   return c;
 }
-function edgePoint(b, x, y) {
-  const ang = Math.atan2(y - b.cy, x - b.cx);
-  let best = b.pts[0], bd = 9;
-  for (const p of b.pts) {
-    let da = Math.abs(Math.atan2(p.y - b.cy, p.x - b.cx) - ang);
-    if (da > Math.PI) da = 2 * Math.PI - da;
-    if (da < bd) { bd = da; best = p; }
+// Nearest spot on b's outline: the edge q→w, how far along it (t), and how deep
+function nearestEdge(b, x, y) {
+  let best = null, bd = Infinity;
+  for (let i = 0, j = N - 1; i < N; j = i++) {
+    const q = b.pts[j], w = b.pts[i], ex = w.x - q.x, ey = w.y - q.y;
+    const t = Math.max(0, Math.min(1, ((x - q.x) * ex + (y - q.y) * ey) / (ex * ex + ey * ey || 1)));
+    const dx = q.x + ex * t - x, dy = q.y + ey * t - y, d = dx * dx + dy * dy;
+    if (d < bd) { bd = d; best = { q, w, t, dx, dy }; }
   }
+  best.depth = Math.sqrt(bd);
   return best;
 }
 const near = (b, x, y, pad) => Math.hypot(b.cx - x, b.cy - y) < b.r * 1.3 + pad;
-const wake = (b) => { b.sleep = 0; };
+const wake = (b) => { b.sleep = 0; b.settle = 0; b.on.clear(); };
+// A rests on B if B is lower and is itself held up (so two lumps falling
+// together don't count as support)
+function rest(A, B) {
+  if (B.cy <= A.cy || !(B.ground || B.sleep > SLEEP_AFTER)) return;
+  A.ground = GROUNDED;
+  A.on.set(B, { x: B.cx, y: B.cy });
+}
 
 function step() {
   const g = P.grav * 0.35, damp = P.bounce;
@@ -283,11 +304,22 @@ function step() {
   for (const b of bodies) {
     // the cursor wakes lumps it's pushing (not the one it's resting on)
     if (mouse.in && b !== hover && near(b, mouse.x, mouse.y, 80)) wake(b);
+    // whatever held it up has moved or been cleaned → fall again
+    if (b.sleep > SLEEP_AFTER) for (const [o, at] of b.on) {
+      if (!bodies.includes(o) || Math.hypot(o.cx - at.x, o.cy - at.y) > 2) { wake(b); break; }
+    }
     if (b.sleep > SLEEP_AFTER) continue;                     // asleep: don't move at all
+    if (b.ground > 0) b.ground--;
+    // In the air only the wobble is damped, so lumps really fall
+    let mx = 0, my = 0;
+    if (!b.ground) {
+      for (const p of b.pts) { mx += p.x - p.px; my += p.y - p.py; }
+      mx /= N; my /= N;
+    }
     for (const p of b.pts) {
-      let vx = (p.x - p.px) * damp, vy = (p.y - p.py) * damp;
-      // extra damping when nearly still, so piles settle instead of buzzing
-      if (vx * vx + vy * vy < 0.04) { vx *= 0.5; vy *= 0.5; }
+      let vx = mx * AIR + (p.x - p.px - mx) * damp, vy = my * AIR + (p.y - p.py - my) * damp;
+      // extra damping when resting and nearly still, so piles settle instead of buzzing
+      if (b.ground && vx * vx + vy * vy < 0.04) { vx *= 0.5; vy *= 0.5; }
       p.px = p.x; p.py = p.y; p.x += vx; p.y += vy + g;
     }
   }
@@ -333,8 +365,6 @@ function step() {
 
   // lump vs lump: push-out, both edges give a little (the squish). A sleeping
   // lump is a firm support and never moves; only the awake one gives way.
-  // (One pass: corrections become velocity in this integrator, so a second
-  // pass overshoots and makes big lumps oscillate.)
   collide();
 
   // sand vs sand
@@ -350,7 +380,10 @@ function step() {
     if (p.x < r) { p.x = r; p.px = p.x; }
     if (p.x > W - r) { p.x = W - r; p.px = p.x; }
   };
-  for (const b of bodies) if (b.sleep <= SLEEP_AFTER) for (const p of b.pts) floor(p, bedTop);
+  for (const b of bodies) if (b.sleep <= SLEEP_AFTER) for (const p of b.pts) {
+    if (p.y >= bedTop) b.ground = GROUNDED;
+    floor(p, bedTop);
+  }
   for (const s of grains) { floor(s, H, s.r); if (s.y < H - SAND + s.r) s.y += (H - SAND + s.r - s.y) * 0.3; }
 
   // sleep bookkeeping: still for a while → stop simulating until disturbed
@@ -360,8 +393,15 @@ function step() {
     // Resting lumps still creep ~gravity per step (pulled down, pushed back up);
     // anything slower than SLEEP_SPEED for a moment is treated as still
     b.speed = v / N;
-    b.sleep = b.speed < SLEEP_SPEED ? b.sleep + 1 : 0;
-    if (b.sleep > SLEEP_AFTER) for (const p of b.pts) { p.px = p.x; p.py = p.y; }
+    // The longer it has been resting, the more readily it settles (a wedged
+    // lump can otherwise wobble between two positions for good)
+    b.settle = b.ground ? b.settle + 1 : 0;
+    const still = Math.min(1, SLEEP_SPEED * (1 + b.settle / 240));
+    b.sleep = b.ground && b.speed < still ? b.sleep + 1 : 0;
+    if (b.sleep > SLEEP_AFTER) {
+      for (const p of b.pts) { p.px = p.x; p.py = p.y; }
+      for (const [o, at] of b.on) { at.x = o.cx; at.y = o.cy; }
+    }
   }
   for (const s of grains) {
     if (s.sleep > SLEEP_AFTER) continue;
@@ -370,6 +410,7 @@ function step() {
   }
 }
 
+const shift = (p, x, y) => { p.x += x; p.y += y; p.px += x; p.py += y; };
 function collide() {
   for (let i = 0; i < bodies.length; i++) for (let j = 0; j < bodies.length; j++) {
     if (i === j) continue;
@@ -381,13 +422,24 @@ function collide() {
     const kB = bAsleep ? 0 : aAsleep ? 0.7 : 0.35;
     for (const p of A.pts) {
       if (!inside(B, p.x, p.y)) continue;
-      const e = edgePoint(B, p.x, p.y);
-      const dx = p.x - B.cx, dy = p.y - B.cy, d = Math.hypot(dx, dy) || 1;
-      const depth = Math.hypot(e.x - B.cx, e.y - B.cy) - d;
-      if (depth <= 0) continue;
-      const nx = dx / d, ny = dy / d;
-      p.x += nx * depth * kA; p.y += ny * depth * kA;
-      e.x -= nx * depth * kB; e.y -= ny * depth * kB;
+      const { q, w, t, dx, dy, depth } = nearestEdge(B, p.x, p.y);
+      if (depth < 1e-6) continue;
+      if (!aAsleep) rest(A, B);
+      if (!bAsleep) rest(B, A);
+      const nx = dx / depth, ny = dy / depth, u = 1 - t;
+      // Push apart without adding speed (move the previous position too) …
+      shift(p, nx * depth * kA, ny * depth * kA);
+      shift(q, -nx * depth * kB * u, -ny * depth * kB * u);
+      shift(w, -nx * depth * kB * t, -ny * depth * kB * t);
+      // … then cancel only the speed at which the two edges close in
+      const closing = (p.x - p.px - (q.x - q.px) * u - (w.x - w.px) * t) * nx
+        + (p.y - p.py - (q.y - q.py) * u - (w.y - w.py) * t) * ny;
+      if (closing < 0) {
+        const a = closing * kA / (kA + kB), c = closing * kB / (kA + kB);
+        p.px += nx * a; p.py += ny * a;
+        q.px -= nx * c * u; q.py -= ny * c * u;
+        w.px -= nx * c * t; w.py -= ny * c * t;
+      }
       // Only a lump that's actually moving can knock a sleeping one awake
       if (bAsleep && (A.speed || 0) > 0.6) wake(B);
       if (aAsleep && (B.speed || 0) > 0.6) wake(A);

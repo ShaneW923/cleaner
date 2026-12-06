@@ -4,7 +4,8 @@
 //
 // Gates, checked at the moment of cleaning (not just at scan time):
 //   1. Protect list must be readable, and the row must not be on it
-//   2. The owning app must not be running (or "can't tell" → skip)
+//   2. The owning app must not be running (or "can't tell" → skip); for a
+//      leftover, its app must still be uninstalled
 //   3. Path must still be an allowed location, exist, and not be a symlink
 //   4. It must not have grown a lot since the scan (something's using it)
 // Then: "recommend" rows are deleted permanently, the rest go to the Trash.
@@ -22,6 +23,7 @@ function grewTooMuch(before, now) {
 // deps: {
 //   protect: { ok, ids, error },        — from protect.load()
 //   runningApps(): Set | null,          — null = couldn't tell
+//   isInstalled(bundleId): bool,        — for leftovers
 //   sizeOf(path): bytes,
 //   trash(path), remove(path),
 //   runCommand(name): { ok, bytes, error },
@@ -47,6 +49,12 @@ async function clean(items, deps) {
       if (running.has(it.appPath)) { push(it, 'skipped', `${it.appName} 正在运行，请先退出`); continue; }
     }
 
+    if (it.leftoverId) {
+      let back = true;
+      try { back = await deps.isInstalled(it.leftoverId); } catch {}
+      if (back) { push(it, 'skipped', '这个 App 又装上了，或者无法确认'); continue; }
+    }
+
     if (it.command) {
       try {
         const r = await deps.runCommand(it.command);
@@ -60,7 +68,7 @@ async function clean(items, deps) {
 
     let safe;
     try {
-      safe = await assertSafeCacheTarget(it.path);
+      safe = await assertSafeCacheTarget(it.path, it.leftoverId);
     } catch (e) {
       push(it, 'skipped', e.code === 'ENOENT' ? '已经不存在了' : e.message, 0);
       continue;

@@ -1,5 +1,6 @@
 <!doctype html>
-<html lang="zh">
+<!-- lang="en": with zh, Chromium draws Latin letters in PingFang; with en they use SF and Chinese still falls back to PingFang -->
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'">
@@ -8,14 +9,18 @@
 </head>
 <body>
   <header class="titlebar">
-    <span class="app-title">Cleaner</span>
-    <nav>
+    <span></span>
+    <nav class="modes glass">
+      <button id="modeClean" class="on">缓存清理</button>
+      <button id="modeApps">卸载 App</button>
+    </nav>
+    <span class="tb-right">
       <button id="scanBtn" class="link" hidden>重新扫描</button>
       <button id="cancelBtn" class="link" hidden>停止</button>
-    </nav>
+    </span>
   </header>
 
-  <main>
+  <main id="cleanMain">
     <aside class="panel">
       <section class="hero">
         <div class="big"><span id="bigFrom" class="from"></span><span id="bigNum"></span><span id="bigUnit" class="unit"></span></div>
@@ -53,9 +58,30 @@
     </section>
   </main>
 
+  <main id="appsMain" class="apps-page" hidden>
+    <div class="ua-top">
+      <div class="ua-count">
+        <span id="appCount" class="ua-num"></span><span class="unit">个 App</span>
+        <span id="appCaption" class="ua-total">正在读取…</span>
+        <button id="appRefresh" class="link ua-refresh" aria-label="刷新"><svg viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M12.5 1.5v3h-3"/></svg></button>
+      </div>
+      <div class="ua-tools">
+        <button class="link on" data-sort="size">大小</button>
+        <button class="link" data-sort="used">最近使用</button>
+        <button class="link" data-sort="name">名称</button>
+        <label id="appFind" class="ua-find" aria-label="搜索">
+          <svg viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5"/></svg>
+          <input id="appSearch" placeholder="搜索">
+        </label>
+      </div>
+    </div>
+    <div id="appList" class="ua-list"></div>
+    <div id="appBar" class="ua-bar"></div>
+  </main>
+
   <div id="tooltip" class="tooltip" hidden></div>
 
-  <dialog id="confirm">
+  <dialog id="confirm" class="glass">
     <h2 id="confirmTitle"></h2>
     <ul id="confirmList" class="confirm-list"></ul>
     <p id="confirmNote" class="confirm-note" hidden></p>
@@ -65,8 +91,19 @@
     </div>
   </dialog>
 
+  <dialog id="quitConfirm" class="glass">
+    <h2>先退出这些 App，再卸载</h2>
+    <p id="quitNames" class="quit-names"></p>
+    <p class="quit-note">没保存的内容会丢失。</p>
+    <div class="dialog-actions">
+      <button id="quitNo" class="ghost">取消</button>
+      <button id="quitYes" class="primary">退出并卸载</button>
+    </div>
+  </dialog>
+
   <script src="stones.js"></script>
   <script src="sky.js"></script>
   <script src="renderer.js"></script>
+  <script src="apps.js"></script>
 </body>
 </html>

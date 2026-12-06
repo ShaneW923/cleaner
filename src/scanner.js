@@ -8,6 +8,7 @@ const { advise, isSystem, TOOLS } = require('./advisor');
 const { analyzeContents } = require('./contents');
 const { CACHES_DIR, LOGS_DIR, OWN_LOG_DIR, CHILD_ROOTS, EXTRA_TARGETS, presetFor, isAllowedTarget } = require('./locations');
 const homebrew = require('./homebrew');
+const { isLeftoverTarget } = require('./leftovers');
 
 const CONTENT_MIN_BYTES = 20 * 1000 * 1000;
 
@@ -156,12 +157,13 @@ function scanCaches({ onItem, onProgress }) {
 }
 
 // Only allow cleaning a direct child of ~/Library/Caches or ~/.cache, or one
-// of the fixed extra cache folders (see locations.js). Anything else — the
-// roots themselves, deeper paths, paths escaping via "..", or symlinks
-// pointing elsewhere — is refused.
-async function assertSafeCacheTarget(target) {
+// of the fixed extra cache folders (see locations.js); for a leftover
+// (leftoverId given), only a child of a leftover root named after that id.
+// Anything else — the roots themselves, deeper paths, paths escaping via
+// "..", or symlinks pointing elsewhere — is refused.
+async function assertSafeCacheTarget(target, leftoverId) {
   const resolved = path.resolve(target);
-  if (!isAllowedTarget(resolved)) {
+  if (leftoverId ? !isLeftoverTarget(resolved, leftoverId) : !isAllowedTarget(resolved)) {
     throw new Error(`拒绝：不在允许清理的位置 (${target})`);
   }
   const stat = await fs.lstat(resolved);
