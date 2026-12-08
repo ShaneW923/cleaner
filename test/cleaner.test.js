@@ -60,7 +60,7 @@ test('protected rows are skipped; an unreadable protect list stops everything', 
   const a = await fixture('prot');
   const row = { path: a, groupKey: 'key-a', bytes: 10 * MB, level: 'recommend' };
   let d = deps({ protect: { ok: true, ids: ['key-a'] } });
-  assert.strictEqual((await clean([row], d))[0].reason, '在保护名单里');
+  assert.strictEqual((await clean([row], d))[0].reason, '已保护');
   d = deps({ protect: { ok: false, ids: [], error: '保护名单已损坏' } });
   const r = await clean([row], d);
   assert.strictEqual(r[0].action, 'skipped');
@@ -71,9 +71,9 @@ test('protected rows are skipped; an unreadable protect list stops everything', 
 test('paths outside allowed places, missing or grown folders are skipped', async () => {
   const d = deps();
   const out = await clean([{ path: path.join(os.homedir(), 'Documents'), groupKey: 'x', bytes: 1, level: 'recommend' }], d);
-  assert.match(out[0].reason, /拒绝/);
+  assert.match(out[0].reason, /位置不允许/);
   const gone = await clean([{ path: path.join(CACHES_DIR, 'com.cleaner-test.missing'), groupKey: 'y', bytes: 1, level: 'recommend' }], d);
-  assert.strictEqual(gone[0].reason, '已经不存在了');
+  assert.strictEqual(gone[0].reason, '已不存在');
   const a = await fixture('grow');
   const grown = await clean([{ path: a, groupKey: a, bytes: 10 * MB, level: 'recommend' }], deps({ sizeOf: async () => 500 * MB }));
   assert.match(grown[0].reason, /变大/);

@@ -39,7 +39,7 @@ async function estimate() {
 // The real thing. Resolves { ok, bytes, error }.
 async function cleanup() {
   const bin = findBrew();
-  if (!bin) return { ok: false, bytes: 0, error: '没有找到 Homebrew' };
+  if (!bin) return { ok: false, bytes: 0, error: '未找到 Homebrew' };
   const { err, out } = await brew(bin, ['cleanup'], 180000);
   if (err) return { ok: false, bytes: parseFreed(out), error: err.killed ? 'Homebrew 清理超时' : 'Homebrew 清理出错' };
   return { ok: true, bytes: parseFreed(out) };

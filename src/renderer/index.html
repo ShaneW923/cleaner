@@ -16,7 +16,6 @@
     </nav>
     <span class="tb-right">
       <button id="scanBtn" class="link" hidden>重新扫描</button>
-      <button id="cancelBtn" class="link" hidden>停止</button>
     </span>
   </header>
 
@@ -24,7 +23,7 @@
     <aside class="panel">
       <section class="hero">
         <div class="big"><span id="bigFrom" class="from"></span><span id="bigNum"></span><span id="bigUnit" class="unit"></span></div>
-        <div id="bigCaption" class="caption">扫描缓存，看看哪些能放心清理</div>
+        <div id="bigCaption" class="caption">扫描缓存，找出可以安全清理的内容</div>
         <div id="disk" class="disk" hidden>
           <div class="diskbar">
             <span id="segUsed" class="seg used"></span><span id="segCache" class="seg cache"></span><span id="segSel" class="seg sel"></span><span id="segFree" class="seg free"></span>
@@ -46,14 +45,18 @@
     <section class="garden" id="garden">
       <canvas id="sky" aria-hidden="true"></canvas>
       <svg id="map" role="img" aria-label="缓存占用图"></svg>
+      <!-- Before and during a scan: only the sky and the moon; the panel waits off to the left -->
       <div id="emptyGarden" class="empty-garden">
-        <svg viewBox="0 0 240 240" class="rake" aria-hidden="true">
-          <circle cx="120" cy="120" r="112" /><circle cx="120" cy="120" r="96" />
-          <circle cx="120" cy="120" r="80" />
-          <circle id="scanRing" cx="120" cy="120" r="112" pathLength="1" />
-        </svg>
-        <button id="bigScanBtn" class="big-scan">开始扫描</button>
-        <p id="scanNote">扫描缓存、日志和开发工具缓存，扫描不会删除任何东西</p>
+        <svg id="preSky" class="pre-sky" aria-hidden="true"></svg>
+        <div class="moon-stage">
+          <svg id="scanRing" aria-hidden="true"></svg>
+          <button id="bigScanBtn" class="big-scan">开始扫描</button>
+        </div>
+        <div class="moon-under">
+          <div id="scanFree" class="moon-free" hidden>可用<b id="scanFreeNum"></b></div>
+          <p id="scanNote">扫描缓存、日志和开发工具缓存，扫描过程不会删除任何文件</p>
+          <button id="stopBtn" class="link stop" hidden>停止扫描</button>
+        </div>
       </div>
     </section>
   </main>
@@ -62,7 +65,7 @@
     <div class="ua-top">
       <div class="ua-count">
         <span id="appCount" class="ua-num"></span><span class="unit">个 App</span>
-        <span id="appCaption" class="ua-total">正在读取…</span>
+        <span id="appCaption" class="ua-total"></span>
         <button id="appRefresh" class="link ua-refresh" aria-label="刷新"><svg viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M12.5 1.5v3h-3"/></svg></button>
       </div>
       <div class="ua-tools">
@@ -71,7 +74,7 @@
         <button class="link" data-sort="name">名称</button>
         <label id="appFind" class="ua-find" aria-label="搜索">
           <svg viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5"/></svg>
-          <input id="appSearch" placeholder="搜索">
+          <input id="appSearch" placeholder="搜索 App">
         </label>
       </div>
     </div>
@@ -92,9 +95,9 @@
   </dialog>
 
   <dialog id="quitConfirm" class="glass">
-    <h2>先退出这些 App，再卸载</h2>
+    <h2>需要先退出以下 App</h2>
     <p id="quitNames" class="quit-names"></p>
-    <p class="quit-note">没保存的内容会丢失。</p>
+    <p class="quit-note">未保存的内容将丢失。</p>
     <div class="dialog-actions">
       <button id="quitNo" class="ghost">取消</button>
       <button id="quitYes" class="primary">退出并卸载</button>

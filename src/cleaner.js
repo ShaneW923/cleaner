@@ -35,24 +35,24 @@ async function clean(items, deps) {
     results.push({ path: it.path, groupKey: it.groupKey, action, bytes, reason });
 
   if (!deps.protect.ok) {
-    for (const it of items) push(it, 'skipped', `${deps.protect.error}，为了安全没有清理`);
+    for (const it of items) push(it, 'skipped', `${deps.protect.error}，为安全起见未清理`);
     return results;
   }
   const protectedIds = new Set(deps.protect.ids);
   const running = await deps.runningApps();
 
   for (const it of items) {
-    if (protectedIds.has(it.groupKey)) { push(it, 'skipped', '在保护名单里'); continue; }
+    if (protectedIds.has(it.groupKey)) { push(it, 'skipped', '已保护'); continue; }
 
     if (it.appPath) {
       if (running === null) { push(it, 'skipped', `无法确认 ${it.appName} 是否在运行`); continue; }
-      if (running.has(it.appPath)) { push(it, 'skipped', `${it.appName} 正在运行，请先退出`); continue; }
+      if (running.has(it.appPath)) { push(it, 'skipped', `${it.appName} 正在运行`); continue; }
     }
 
     if (it.leftoverId) {
       let back = true;
       try { back = await deps.isInstalled(it.leftoverId); } catch {}
-      if (back) { push(it, 'skipped', '这个 App 又装上了，或者无法确认'); continue; }
+      if (back) { push(it, 'skipped', 'App 已重新安装，或无法确认'); continue; }
     }
 
     if (it.command) {
@@ -70,12 +70,12 @@ async function clean(items, deps) {
     try {
       safe = await assertSafeCacheTarget(it.path, it.leftoverId);
     } catch (e) {
-      push(it, 'skipped', e.code === 'ENOENT' ? '已经不存在了' : e.message, 0);
+      push(it, 'skipped', e.code === 'ENOENT' ? '已不存在' : e.message, 0);
       continue;
     }
     const now = await deps.sizeOf(safe);
     if (grewTooMuch(it.bytes, now)) {
-      push(it, 'skipped', '扫描后变大了很多，可能正在被使用', now);
+      push(it, 'skipped', '扫描后明显变大，可能正在使用', now);
       continue;
     }
     try {

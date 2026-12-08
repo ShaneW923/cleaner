@@ -59,7 +59,7 @@ test('a leftover may only be trashed from its own folders in ~/Library', async (
   assert.ok(!isLeftoverTarget(path.join(SUPPORT, 'com.netease.uuremote'), 'com.netease.uumac'));
   assert.ok(!isLeftoverTarget(path.join(SUPPORT, 'com.netease.uumac', 'x'), 'com.netease.uumac'));
   assert.ok(!isLeftoverTarget(SUPPORT, 'com.netease.uumac'));
-  await assert.rejects(assertSafeCacheTarget(path.join(SUPPORT, 'Steam'), 'com.netease.uumac'), /拒绝/);
+  await assert.rejects(assertSafeCacheTarget(path.join(SUPPORT, 'Steam'), 'com.netease.uumac'), /位置不允许/);
 });
 
 test('a leftover is trashed, never deleted, and skipped once its app is back', async () => {

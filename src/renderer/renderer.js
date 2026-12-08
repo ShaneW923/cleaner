@@ -14,39 +14,39 @@ const MAX_STONES = 28;
 // shows if anything inside is ticked). desc shows on hover.
 const LEVELS = [
   { key: 'recommend', title: '推荐清理', selectAll: true,
-    desc: '安装包、下载缓存、编译缓存、崩溃报告、日志，删了没有任何影响。会直接永久删除，空间马上释放' },
+    desc: '安装包、下载缓存、编译缓存、崩溃报告和日志，删除不影响使用。会永久删除，空间立即释放。' },
   { key: 'ok', title: '可以清理', selectAll: true, limit: 8,
-    desc: '不会丢数据，但有一点代价，看每一项的标签。会移到废纸篓，可以放回' },
-  { key: 'keep', title: '不建议', selectAll: false, limit: 8, foldable: true,
-    desc: 'macOS 系统缓存，系统会自己管理，清理收益很小。勾选的话会移到废纸篓' },
+    desc: '不会丢失数据，但会有一些影响，详见每项的标签。会移到废纸篓，可以放回。' },
+  { key: 'keep', title: '不建议清理', selectAll: false, limit: 8, foldable: true,
+    desc: 'macOS 系统缓存，由系统自行管理，清理收益很小。选中后会移到废纸篓。' },
 ];
 
 // Chips shown under each name; desc appears on hover.
 // The first tag says what the folder IS; warnings and status follow.
 // (Whether to delete is the group; the full reason shows on the item's stone.)
 const TAGS = {
-  installer: { label: '安装包', tone: 'type', desc: 'App 自动更新时下载的安装包，装好后就没用了' },
-  download: { label: '下载缓存', tone: 'type', desc: '开发工具下载的安装包和依赖，下次用到会自动重新下载' },
-  build: { label: '编译缓存', tone: 'type', desc: '编译时生成的中间文件，下次编译会重新生成' },
-  oldversion: { label: '旧版本', tone: 'type', desc: 'Homebrew 升级后留下的旧版本，正在用的版本不受影响' },
-  crash: { label: '崩溃报告', tone: 'type', desc: 'App 崩溃时留下的报告，删了没影响' },
-  log: { label: '日志', tone: 'type', desc: '运行日志，删了没影响' },
-  web: { label: '网页缓存', tone: 'type', desc: '网页、图片和脚本的缓存，删了第一次打开会慢一点' },
-  image: { label: '图片缓存', tone: 'type', desc: '缩略图、封面这类图片，删了会重新下载' },
-  network: { label: '网络缓存', tone: 'type', desc: 'App 联网时存下的数据，删了会重新获取' },
-  chat: { label: '聊天缓存', tone: 'type', desc: '聊天 App 的缓存，删了下次打开会慢一点' },
-  appcache: { label: 'App 缓存', tone: 'type', desc: 'App 自己的缓存，下次打开时重建' },
+  installer: { label: '安装包', tone: 'type', desc: 'App 自动更新时下载的安装包，更新完成后不再需要' },
+  download: { label: '下载缓存', tone: 'type', desc: '开发工具下载的安装包和依赖，需要时会自动重新下载' },
+  build: { label: '编译缓存', tone: 'type', desc: '编译时生成的中间文件，下次编译时重新生成' },
+  oldversion: { label: '旧版本', tone: 'type', desc: 'Homebrew 升级后留下的旧版本和过期下载，由 Homebrew 自带命令清理，不影响当前版本' },
+  crash: { label: '崩溃报告', tone: 'type', desc: 'App 崩溃时生成的报告，删除不影响使用' },
+  log: { label: '日志', tone: 'type', desc: '运行日志，删除不影响使用' },
+  web: { label: '网页缓存', tone: 'type', desc: '网页、图片和脚本的缓存，删除后首次打开网页会稍慢' },
+  image: { label: '图片缓存', tone: 'type', desc: '缩略图、封面等图片，删除后会重新下载' },
+  network: { label: '网络缓存', tone: 'type', desc: 'App 联网时缓存的数据，删除后会重新获取' },
+  chat: { label: '聊天缓存', tone: 'type', desc: '聊天 App 的缓存，可能含收到的图片和文件，删除后需重新下载' },
+  appcache: { label: 'App 缓存', tone: 'type', desc: 'App 自身的缓存，下次打开时重建，首次会稍慢' },
   toolcache: { label: '工具缓存', tone: 'type', desc: '命令行工具的缓存，需要时会重建' },
-  model: { label: 'AI 模型', tone: 'type', desc: '下载的 AI 模型，删了要重新下载，可能很大很慢' },
-  runtime: { label: '运行环境', tone: 'type', desc: '工具正在使用的运行环境，删了下次启动会重新下载' },
-  system: { label: '系统缓存', tone: 'type', desc: 'macOS 系统组件的缓存，系统会自己管理' },
+  model: { label: 'AI 模型', tone: 'type', desc: '已下载的 AI 模型，删除后需重新下载，体积可能很大' },
+  runtime: { label: '运行环境', tone: 'type', desc: '工具使用的运行环境，删除后下次启动时重新下载' },
+  system: { label: '系统缓存', tone: 'type', desc: 'macOS 系统组件的缓存，由系统自行管理，清理收益很小' },
   // warnings
-  orphan: { label: '未找到 App', tone: 'warn', desc: '没找到对应的 App，可能是已卸载 App 的残留' },
-  media: { label: '含聊天图片', tone: 'warn', desc: '里面有较多图片或视频，可能是聊天原图，过期的原图删了可能找不回' },
-  maybechat: { label: '可能含聊天文件', tone: 'warn', desc: '没法检查内容，里面可能有收到的图片和文件' },
+  orphan: { label: '未找到 App', tone: 'warn', desc: '找不到对应的 App，可能是已卸载 App 的残留' },
+  media: { label: '含聊天图片', tone: 'warn', desc: '含较多图片或视频，可能有聊天原图；过期的原图删除后可能无法找回' },
+  maybechat: { label: '可能含聊天文件', tone: 'warn', desc: '无法检查内容，可能含收到的图片和文件' },
   // status
-  running: { label: '运行中', tone: 'status', desc: 'App 正在运行，清理时会跳过。先退出它，再重新扫描' },
-  partial: { label: '部分无权限', tone: 'status', desc: '有些文件夹没有权限读取，实际大小可能更大' },
+  running: { label: '运行中', tone: 'status', desc: 'App 正在运行，清理时会跳过。退出后重新扫描即可清理。' },
+  partial: { label: '部分无权限', tone: 'status', desc: '部分文件夹无权读取，实际大小可能更大' },
 };
 
 const STATUS_TAGS = new Set(['running', 'partial']);
@@ -106,22 +106,22 @@ function renderHero() {
   $('bigFrom').textContent = freeing ? `${fmtPrecise(free)} →` : '';
   if (free !== null) {
     caption = freeing ? '清理后可用' : '可用空间';
-    if (toTrash) caption += ` · 另有 ${fmt(toTrash)} 移到废纸篓`;
+    if (toTrash) caption += ` · 另有 ${fmt(toTrash)} 将移到废纸篓`;
   }
 
   if (state.scanning) {
     const { done, total, current } = state.progress;
     caption = total ? `正在扫描 ${done}/${total} · ${current}` : '正在准备…';
   } else if (!state.scanned) {
-    if (free === null) caption = '扫描缓存，看看哪些能放心清理';
+    if (free === null) caption = '扫描缓存，找出可以安全清理的内容';
   } else if (state.lastResult) {
     summary = state.lastResult;
   } else {
     summary = rec.length
-      ? `可以清理 ${fmt(sum(all.filter((i) => i.level !== 'keep')))}，其中 ${fmt(sum(rec))} 可以放心删除。`
-      : '没有推荐清理的内容。';
+      ? `可清理 ${fmt(sum(all.filter((i) => i.level !== 'keep')))}，其中 ${fmt(sum(rec))} 可放心删除`
+      : '没有推荐清理的内容';
   }
-  if (state.protectError) summary = `${state.protectError}。为了安全，暂时不能清理。`;
+  if (state.protectError) summary = `${state.protectError}，为安全起见暂停清理`;
 
   document.querySelector('.big').hidden = big === null;
   if (big !== null) { const [n, u] = split(big, true); $('bigNum').textContent = n; $('bigUnit').textContent = u; }
@@ -140,7 +140,7 @@ function renderDisk(cacheBytes, selBytes) {
   if (!d) return;
   const used = d.total - d.free;
   const parts = {
-    Used: [Math.max(0, used - cacheBytes), cacheBytes ? '其他占用' : '已用'],
+    Used: [Math.max(0, used - cacheBytes), cacheBytes ? '其他文件' : '已用'],
     Cache: [cacheBytes - selBytes, '缓存'],
     Sel: [selBytes, '已选'],
     Free: [d.free, '可用'],
@@ -150,7 +150,7 @@ function renderDisk(cacheBytes, selBytes) {
     // Keep tiny-but-nonzero segments visible as a sliver
     seg.style.width = v > 0 ? `max(3px, ${(v / d.total) * 100}%)` : '0';
     seg.dataset.w = v > 0 ? '1' : '0';
-    seg.onmousemove = (e) => showTip(e, name, k === 'Free' ? fmtPrecise(v) : fmt(v), `占磁盘的 ${((v / d.total) * 100).toFixed(1)}%`);
+    seg.onmousemove = (e) => showTip(e, name, k === 'Free' ? fmtPrecise(v) : fmt(v), `占磁盘 ${((v / d.total) * 100).toFixed(1)}%`);
     seg.onmouseleave = hideTip;
   }
   $('diskTotal').textContent = `共 ${fmt(d.total)} · 已用 ${Math.round((used / d.total) * 100)}%`;
@@ -207,7 +207,7 @@ function renderGroups() {
     const g = el('div', 'group protected');
     const head = el('div', 'group-head');
     const info = el('span', 'info', 'ⓘ');
-    info.onmousemove = (e) => showTip(e, '已保护', `${prot.length} 项`, '保护的项目永远不会被清理，也不会出现在石头图和统计里');
+    info.onmousemove = (e) => showTip(e, '已保护', `${prot.length} 项`, '已保护的项目不会被清理，也不计入石头图和统计');
     info.onmouseleave = hideTip;
     head.append(groupCheck(false, false, true), el('span', 'title', '已保护'), info, el('span', 'meta', fmt(sum(prot))));
     g.append(head);
@@ -261,7 +261,7 @@ function row(it, { isProtected = false } = {}) {
   // Size, swapped for a protect / unprotect button on hover
   const end = el('div', 'end');
   const act = el('button', 'row-act', isProtected ? '取消保护' : '保护');
-  withTip(act, act.textContent, isProtected ? '放回原来的分组，可以再次清理' : '永远不清理这一项，它会移到列表最下面的“已保护”');
+  withTip(act, act.textContent, isProtected ? '放回原来的分组' : '不再清理这一项，并移到列表底部的「已保护」');
   act.onclick = (e) => { e.stopPropagation(); setProtected(it.id, !isProtected); };
   end.append(el('span', 'size', fmt(it.bytes)), act);
 
@@ -280,6 +280,7 @@ function renderGarden() {
   svg.replaceChildren();
   // The map appears once, when the scan is done; until then only the progress shows
   $('emptyGarden').hidden = !state.scanning && state.scanned;
+  if (!$('emptyGarden').hidden) drawPreSky(width, height);
   if (state.scanning || !state.items.size || width < 10) { window.Sky.show({ stars: [], gone: [] }, width, height); return; }
 
   // Biggest folders get their own stone; the rest gather into one "其他" stone per level.
@@ -343,7 +344,7 @@ function stone(cell, d, seed, tone) {
     g.append(svgEl('text', { x: cx, y: cy + 4, class: 'size', 'font-size': 11 }, fmt(bytes)));
   }
 
-  g.onmousemove = (e) => showTip(e, name, fmt(bytes), it ? it.reason : '较小的缓存合在一起，可以在左边列表里逐项选择', it && it.paths);
+  g.onmousemove = (e) => showTip(e, name, fmt(bytes), it ? it.reason : '较小的缓存合并显示，可在左侧列表中逐项选择', it && it.paths);
   g.onmouseleave = () => { hideTip(); if (it) setHot(null); };
   if (it) {
     g.onmouseenter = () => setHot(it.id);
@@ -393,12 +394,12 @@ function freeArea(sky, stars, whole) {
   const now = Math.round(free / unit), more = selBytes ? Math.max(1, Math.round(selBytes / unit)) : 0;
   g.append(svgEl('path', { d: whole ? `M0 0H${whole.width}V${whole.height}H0Z` : `M${sky.map((p) => p.join(' ')).join('L')}Z` }));
   stars.push(...window.Stones.scatter(sky, now + more, { x: cx - 85, y: cy - 42, w: 170, h: 92 }).map(([x, y], i) => [x, y, i >= now]));
-  g.append(svgEl('text', { x: cx, y: cy - (whole ? 44 : 14), class: 'free-label' }, whole ? '都清理干净了' : '可用'));
+  g.append(svgEl('text', { x: cx, y: cy - (whole ? 44 : 14), class: 'free-label' }, whole ? '已全部清理' : '可用'));
   g.append(svgEl('text', { x: cx, y: cy + 16, class: 'free-num' }, fmtPrecise(free)));
   if (selBytes) g.append(svgEl('text', { x: cx, y: cy + 38, class: 'free-after' }, `清理后 +${fmt(selBytes)}`));
   const ratio = Math.round(free / Math.max(1, sum(live())));
   g.onmousemove = (e) => showTip(e, '磁盘可用空间', fmt(free),
-    `磁盘共 ${fmt(state.disk.total)}。一颗星约 ${unit / 1e9} GB。这一块不按比例画，实际约是缓存总量的 ${ratio} 倍`);
+    `磁盘共 ${fmt(state.disk.total)}，一颗星约 ${unit / 1e9} GB。此区域未按比例绘制，实际约为缓存总量的 ${ratio} 倍。`);
   g.onmouseleave = hideTip;
   return g;
 }
@@ -458,6 +459,7 @@ function renderFooter() {
 }
 
 function renderAll() {
+  renderScan();
   renderHero();
   renderGroups();
   renderGarden();
@@ -465,14 +467,22 @@ function renderAll() {
 }
 
 // ---------- scanning ----------
+// Before the first scan and during any scan only the moon shows (body.fresh hides the panel).
+// The ring's stars light up as the scan goes.
 function renderScan() {
   const { done, total, current } = state.progress;
   const share = state.scanning && total ? done / total : 0;
-  $('scanRing').style.strokeDasharray = `${share} 1`;
-  $('scanRing').style.visibility = share ? 'visible' : 'hidden';
+  document.body.classList.toggle('fresh', state.scanning || !state.scanned);
+  document.body.classList.toggle('scanning', state.scanning);
+  const stars = [...$('scanRing').children], lit = Math.round(share * stars.length);
+  stars.forEach((s, i) => s.classList.toggle('lit', i < lit));
   $('bigScanBtn').disabled = state.scanning;
-  $('bigScanBtn').textContent = state.scanning ? `${Math.round(share * 100)}%` : '开始扫描';
-  $('scanNote').textContent = !state.scanning ? '扫描缓存、日志和开发工具缓存，扫描不会删除任何东西' : current ? `正在扫描 ${current}` : '正在准备…';
+  $('bigScanBtn').textContent = state.scanning ? '扫描中' : '开始扫描';
+  $('scanFree').hidden = state.scanning || !state.disk;
+  if (state.disk) $('scanFreeNum').textContent = fmtPrecise(state.disk.free);
+  $('scanNote').textContent = !state.scanning ? '扫描缓存、日志和开发工具缓存，扫描过程不会删除任何文件'
+    : total ? `正在扫描 ${done}/${total} · ${current}` : '正在准备…';
+  $('stopBtn').hidden = !state.scanning;
 }
 
 // Folders of the same app with the same type become one row, e.g. Chrome's
@@ -511,7 +521,6 @@ async function startScan() {
   state.selected.clear();
   state.seenStones.clear();
   $('scanBtn').hidden = true;
-  $('cancelBtn').hidden = false;
   renderAll();
   renderScan();
 
@@ -520,16 +529,15 @@ async function startScan() {
   Object.assign(state, { scanning: false, scanned: true, disk });
   $('scanBtn').hidden = false;
   $('scanBtn').textContent = '重新扫描';
-  $('cancelBtn').hidden = true;
   renderScan();
   renderAll();
   if (!res.ok) $('summary').textContent = `扫描出错：${res.error}`;
-  else if (res.cancelled) $('summary').textContent = '扫描已停止，下面是已经找到的部分。';
+  else if (res.cancelled) $('summary').textContent = '扫描已停止，以下是已找到的内容';
 }
 
 $('scanBtn').onclick = startScan;
 $('bigScanBtn').onclick = startScan;
-$('cancelBtn').onclick = () => window.cleaner.cancelScan();
+$('stopBtn').onclick = () => window.cleaner.cancelScan();
 
 // ---------- clean ----------
 // One plain item (no app to quit first) is cleaned straight away; anything
@@ -542,8 +550,8 @@ $('cleanBtn').onclick = () => {
   const running = sel.filter((i) => i.appRunning).map(label);
   $('confirmTitle').textContent = `清理 ${sel.length} 项？`;
   const sections = [];
-  if (del.length) sections.push(['永久删除', del, '空间马上释放']);
-  if (tr.length) sections.push(['移到废纸篓', tr, '可以从废纸篓放回']);
+  if (del.length) sections.push(['永久删除', del, '空间立即释放']);
+  if (tr.length) sections.push(['移到废纸篓', tr, '可以放回']);
   $('confirmList').replaceChildren(...sections.map(([verb, list, hint]) => {
     const sec = el('li', 'confirm-sec');
     const head = el('div', 'confirm-head');
@@ -552,14 +560,14 @@ $('cleanBtn').onclick = () => {
     const items = el('ul', 'confirm-items');
     for (const it of [...list].sort((a, b) => b.bytes - a.bytes)) {
       const li = el('li', it.appRunning ? 'is-running' : '');
-      li.append(el('span', 'n', label(it) + (it.appRunning ? '（运行中，会跳过）' : '')), el('span', 's', fmt(it.bytes)));
+      li.append(el('span', 'n', label(it) + (it.appRunning ? '（运行中，将跳过）' : '')), el('span', 's', fmt(it.bytes)));
       items.append(li);
     }
     sec.append(head, items);
     return sec;
   }));
   $('confirmNote').textContent = running.length
-    ? `${running.join('、')} 正在运行，会被跳过。想清理的话，先退出它们再重新扫描。` : '';
+    ? `${running.join('、')} 正在运行，将被跳过。如需清理，请先退出再重新扫描。` : '';
   $('confirmNote').hidden = !running.length;
   $('confirm').showModal();
 };
@@ -606,10 +614,10 @@ async function runClean() {
   // meanwhile and the measurement is far off; then report what we deleted.
   const measuredOk = res.freedMeasured != null &&
     res.freedMeasured >= deleted * 0.5 && res.freedMeasured <= deleted * 1.5;
-  if (deleted) parts.push(measuredOk ? `已释放 ${fmt(res.freedMeasured)}（实测）` : `已删除 ${fmt(deleted)}`);
-  if (trashed) parts.push(`${fmt(trashed)} 移到了废纸篓，清空废纸篓后才释放`);
+  if (deleted) parts.push(measuredOk ? `已释放 ${fmt(res.freedMeasured)}` : `已删除 ${fmt(deleted)}`);
+  if (trashed) parts.push(`${fmt(trashed)} 已移到废纸篓，清空废纸篓后释放`);
   if (skipped.length) parts.push(`跳过 ${[...new Set(skipped)].length} 项：${[...new Set(skipped)].join('、')}`);
-  state.lastResult = (parts.join('。') || '没有清理任何内容') + '。';
+  state.lastResult = (parts.join('。') || '未清理任何内容') + '。';
   state.disk = res.disk || state.disk;
   state.cleaning = false;
   renderAll();
@@ -622,6 +630,45 @@ function el(tag, cls, text) {
   if (text !== undefined) n.textContent = text;
   return n;
 }
+// A small four-pointed star centred at x, y
+const glint = (x, y, r) => `M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z`;
+
+// A ring of n small stars, starting at the top and going clockwise. With chase,
+// three of them go round and round (for waits with nothing to count).
+function starRing(n, radius, size, chase) {
+  const half = radius + size * 2;
+  const svg = svgEl('svg', { class: 'ring' + (chase ? ' chase' : ''), viewBox: `${-half} ${-half} ${half * 2} ${half * 2}`, 'aria-hidden': 'true' });
+  svg.style.setProperty('--n', n);
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + (i / n) * Math.PI * 2;
+    const p = svgEl('path', { class: 'r', d: glint(Math.cos(a) * radius, Math.sin(a) * radius, size) });
+    p.style.setProperty('--i', i);
+    svg.append(p);
+  }
+  return svg;
+}
+
+// The sky round the moon: the same few stars every time, redrawn only when the size changes
+let preSkySize = '';
+function drawPreSky(w, h) {
+  if (preSkySize === `${w}x${h}`) return;
+  preSkySize = `${w}x${h}`;
+  const sky = $('preSky');
+  sky.replaceChildren();
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 90; i++) {
+    const c = svgEl('circle', { class: 's', cx: rnd() * w, cy: rnd() * h, r: 0.6 + rnd() * 0.9 });
+    c.style.animationDelay = `${-rnd() * 4}s`;
+    sky.append(c);
+  }
+  for (let i = 0; i < 9; i++) {
+    const p = svgEl('path', { class: 's y', d: glint(rnd() * w, rnd() * h, 3 + rnd() * 4) });
+    p.style.animationDelay = `${-rnd() * 4}s`;
+    sky.append(p);
+  }
+}
+
 function svgEl(tag, attrs, text) {
   const n = document.createElementNS(SVGNS, tag);
   for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v);
@@ -629,6 +676,7 @@ function svgEl(tag, attrs, text) {
   return n;
 }
 
+{ const r = starRing(24, 118, 5); r.id = 'scanRing'; $('scanRing').replaceWith(r); }
 new ResizeObserver(() => renderGarden()).observe($('garden'));
 renderAll();
 // Protect list: if it can't be read, cleaning stays disabled (fails closed)

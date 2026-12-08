@@ -12,14 +12,14 @@ async function load(file, legacyFile) {
       text = await fs.readFile(f, 'utf8');
     } catch (e) {
       if (e.code === 'ENOENT') continue; // no list yet → nothing protected
-      return { ok: false, ids: [], error: '保护名单文件读不出来', detail: e.code || e.message };
+      return { ok: false, ids: [], error: '无法读取保护名单', detail: e.code || e.message };
     }
     try {
       const ids = JSON.parse(text);
-      if (!Array.isArray(ids) || ids.some((x) => typeof x !== 'string')) throw new Error('格式不对');
+      if (!Array.isArray(ids) || ids.some((x) => typeof x !== 'string')) throw new Error('保护名单格式错误');
       return { ok: true, ids };
     } catch (e) {
-      return { ok: false, ids: [], error: '保护名单文件已损坏', detail: e.message };
+      return { ok: false, ids: [], error: '保护名单已损坏', detail: e.message };
     }
   }
   return { ok: true, ids: [] };

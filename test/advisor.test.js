@@ -44,7 +44,7 @@ test('size never changes the group', () => {
 test('running is a status tag, not a group', () => {
   const a = advise(item({ folder: 'Arc', appName: 'Arc', appRunning: true }));
   assert.deepStrictEqual([a.level, a.tags], ['ok', ['appcache', 'running']]);
-  assert.match(a.reason, /先退出/);
+  assert.match(a.reason, /正在运行/);
 });
 
 test('chat apps: B when contents were judged, A as fallback', () => {

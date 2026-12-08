@@ -111,11 +111,11 @@ async function runAsAdmin(cmd) {
 async function adminTrash(items) {
   const result = new Map();
   const ok = items.filter((it) => {
-    if (!isAdminTarget(it.app)) result.set(it.app, '不在允许的位置');
+    if (!isAdminTarget(it.app)) result.set(it.app, '位置不允许');
     return isAdminTarget(it.app);
   });
   if (!ok.length) return result;
-  for (const it of ok) for (const p of it.extra || []) if (!isExtraTarget(p)) result.set(p, '不在允许的位置');
+  for (const it of ok) for (const p of it.extra || []) if (!isExtraTarget(p)) result.set(p, '位置不允许');
   const extras = ok.map((it) => (it.extra || []).filter(isExtraTarget));
   const plan = await trashPlan([...ok.map((it) => it.app), ...extras.flat()], existsNow);
   const dest = new Map(plan);
@@ -123,7 +123,7 @@ async function adminTrash(items) {
   const err = await runAsAdmin(cmd);
   for (const [p] of plan) {
     if (!(await existsNow(p))) result.set(p, null);
-    else result.set(p, err ? (/-128|cancel/i.test(err) ? '你取消了输入密码' : '没能移走：' + err.trim()) : '没能移走');
+    else result.set(p, err ? (/-128|cancel/i.test(err) ? '已取消' : '移动失败：' + err.trim()) : '移动失败');
   }
   return result;
 }

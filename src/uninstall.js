@@ -38,7 +38,7 @@ const APPLE_REMOVABLE = [/^com\.apple\.dt\./i, /^com\.apple\.FinalCut/i, /^com\.
 
 // Why an app can't be uninstalled here at all, or null. Such apps are not listed.
 async function blockedReason(app, id) {
-  if (!id) return '读不到这个 App 的信息';
+  if (!id) return '无法读取 App 信息';
   if (/^com\.apple\./i.test(id) && !APPLE_REMOVABLE.some((r) => r.test(id))) return 'macOS 自带，不能卸载';
   return null;
 }
@@ -184,29 +184,29 @@ async function uninstallApps(jobs, deps) {
     const all = [{ path: detail.path, bytes: detail.appBytes }, ...ticked];
     const skip = (reason) => results.push(...all.map((f) => ({ app: detail.path, path: f.path, action: 'skipped', bytes: f.bytes, reason })));
     // Checked again now, not trusted from when the list was drawn
-    if (running === null) { skip('无法确认 App 是否在运行'); continue; }
+    if (running === null) { skip('无法确认是否在运行'); continue; }
     let id;
     try { id = await deps.bundleId(detail.path); } catch { id = ''; }
-    if (!id) { skip('App 已经不在了'); continue; }
-    if (id !== detail.id) { skip('App 已经变了，请重新打开这一页'); continue; }
+    if (!id) { skip('App 已不存在'); continue; }
+    if (id !== detail.id) { skip('App 已变化，请刷新'); continue; }
     const blocked = await deps.blockedReason(detail.path, id);
     if (blocked) { skip(blocked); continue; }
-    if (!isUninstallTarget(detail.path, detail)) { skip('不在允许的位置'); continue; }
+    if (!isUninstallTarget(detail.path, detail)) { skip('位置不允许'); continue; }
     try {
-      if ((await fs.lstat(detail.path)).isSymbolicLink()) { skip('这是一个替身'); continue; }
-    } catch { skip('App 已经不在了'); continue; }
+      if ((await fs.lstat(detail.path)).isSymbolicLink()) { skip('是替身，已跳过'); continue; }
+    } catch { skip('App 已不存在'); continue; }
     let admin = Boolean(await deps.adminReason(detail.path));
     // Files of the administrator's can only be moved in the password step
     if (ticked.some((f) => f.root)) admin = true;
     if (running.has(detail.path)) {
       const procs = await deps.processes(detail.path);
-      if (procs === null) { skip('无法确认 App 是否在运行'); continue; }
+      if (procs === null) { skip('无法确认是否在运行'); continue; }
       // The administrator's processes can only be stopped in the password step
       if (procs.some((p) => p.uid !== process.getuid())) admin = true;
       // Ask the user's own processes to stop first, so they can close properly
       if ((await deps.quit(detail.path)) > 0) admin = true;
     }
-    if (admin && path.dirname(detail.path) !== '/Applications') { skip(running.has(detail.path) ? '没能退出它，请自己退出后再试' : '不在允许的位置'); continue; }
+    if (admin && path.dirname(detail.path) !== '/Applications') { skip(running.has(detail.path) ? '无法退出，请手动退出后重试' : '位置不允许'); continue; }
     ready.push({ detail, ticked, admin });
   }
 
@@ -225,13 +225,13 @@ async function uninstallApps(jobs, deps) {
   for (const { detail, ticked, admin } of ready) {
     let why = null;
     if (admin) {
-      why = adminDone.has(detail.path) ? adminDone.get(detail.path) : '没能移走';
+      why = adminDone.has(detail.path) ? adminDone.get(detail.path) : '移动失败';
     } else {
       try { await deps.trash(detail.path); } catch (e) { why = e.message; }
     }
     if (why !== null) {
       results.push({ app: detail.path, path: detail.path, action: 'failed', bytes: 0, reason: why });
-      results.push(...ticked.map((f) => ({ app: detail.path, path: f.path, action: 'skipped', bytes: f.bytes, reason: 'App 本身没能移走' })));
+      results.push(...ticked.map((f) => ({ app: detail.path, path: f.path, action: 'skipped', bytes: f.bytes, reason: 'App 移动失败' })));
       continue;
     }
     results.push({ app: detail.path, path: detail.path, action: 'trashed', bytes: detail.appBytes });
@@ -242,10 +242,10 @@ async function uninstallApps(jobs, deps) {
         results.push(why === null ? { ...r, action: 'trashed' } : { ...r, action: 'failed', bytes: 0, reason: why });
         continue;
       }
-      if (!isUninstallTarget(f.path, detail)) { results.push({ ...r, action: 'skipped', reason: '不在允许的位置' }); continue; }
+      if (!isUninstallTarget(f.path, detail)) { results.push({ ...r, action: 'skipped', reason: '位置不允许' }); continue; }
       try {
-        if ((await fs.lstat(f.path)).isSymbolicLink()) { results.push({ ...r, action: 'skipped', reason: '这是一个替身' }); continue; }
-      } catch { results.push({ ...r, action: 'skipped', bytes: 0, reason: '已经不存在了' }); continue; }
+        if ((await fs.lstat(f.path)).isSymbolicLink()) { results.push({ ...r, action: 'skipped', reason: '是替身，已跳过' }); continue; }
+      } catch { results.push({ ...r, action: 'skipped', bytes: 0, reason: '已不存在' }); continue; }
       try {
         await deps.trash(f.path);
         results.push({ ...r, action: 'trashed' });

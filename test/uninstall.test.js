@@ -91,7 +91,7 @@ test('the app goes first; its ticked files follow only if it went; an admin app 
     assert.deepStrictEqual(failed.map((r) => r.action), ['failed', 'skipped']);
 
     const admin = await uninstallApps([{ detail: d, files: new Set([OWN]) }], deps({ adminReason: async () => '属于系统管理员' }));
-    assert.ok(admin.every((r) => r.action === 'skipped' && r.reason === '不在允许的位置'));
+    assert.ok(admin.every((r) => r.action === 'skipped' && r.reason === '位置不允许'));
   } finally {
     await fs.rm(app, { recursive: true, force: true });
     await fs.rm(OWN, { force: true });
@@ -116,9 +116,9 @@ test('a running app is quit first; one that won\'t quit outside /Applications st
     // and that step only works in /Applications
     const stuck = await uninstallApps(job(), deps({ ...running, processes: async () => [{ pid: 9, uid: process.getuid() }], quit: async () => 1 }));
     assert.strictEqual(stuck[0].action, 'skipped');
-    assert.match(stuck[0].reason, /没能退出/);
+    assert.match(stuck[0].reason, /无法退出/);
     const root = await uninstallApps(job(), deps({ ...running, processes: async () => [{ pid: 9, uid: 0 }] }));
-    assert.match(root[0].reason, /没能退出/);
+    assert.match(root[0].reason, /无法退出/);
   } finally {
     await fs.rm(app, { recursive: true, force: true });
   }

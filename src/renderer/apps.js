@@ -10,22 +10,22 @@
   const ticksOf = (a) => ui.ticks.get(a.path);
   const whole = (a) => a.appBytes + sumOf(a.files);
   const moving = (a) => a.appBytes + sumOf(a.files.filter((f) => ticksOf(a).has(f.path)));
-  const usedText = (d) => (d === null ? '没有使用记录' : d === 0 ? '今天用过' : d < 30 ? `${d} 天前用过` : d < 365 ? `${Math.round(d / 30)} 个月前用过` : '一年多没用');
-  const changedText = (d) => (d === 0 ? '今天改过' : d < 30 ? `${d} 天前改过` : d < 365 ? `${Math.round(d / 30)} 个月前改过` : '一年多没改过');
+  const usedText = (d) => (d === null ? '无使用记录' : d === 0 ? '今天使用' : d < 30 ? `${d} 天前使用` : d < 365 ? `${Math.round(d / 30)} 个月前使用` : '超过一年未使用');
+  const changedText = (d) => (d === 0 ? '今天修改' : d < 30 ? `${d} 天前修改` : d < 365 ? `${Math.round(d / 30)} 个月前修改` : '超过一年未修改');
   const icon = (a) => (a.gone ? el('span', 'ph gone') : a.icon ? Object.assign(el('img'), { src: a.icon, alt: '' }) : el('span', 'ph'));
   const tag = (text, title, tip, warn) => withTip(el('span', 'tag' + (warn ? ' warn' : ''), text), title, tip);
   const KIND_TIPS = {
-    浏览器资料: '浏览记录、书签、密码和网站登录。默认保留',
-    游戏库: '你装的游戏和存档。默认保留',
-    后台程序: 'App 装在系统里的程序',
-    沙盒数据: 'macOS 不让读取，这次不处理',
+    浏览器资料: '浏览记录、书签、密码和登录状态，默认保留',
+    游戏库: '已安装的游戏和存档，默认保留',
+    后台程序: 'App 安装在系统中的后台服务',
+    沙盒数据: '受 macOS 保护，无法读取，不做处理',
   };
   // Warnings on a leftover (from leftovers.js); the background-program ones open Finder
   const GONE_TAGS = {
-    daemonOn: ['后台程序还在运行', 'App 删了，它装的后台程序还在运行。删除需要管理员密码，点一下在访达中显示，由你手动删除，重启后生效'],
-    daemon: ['留有后台程序', 'App 删了，它装的后台程序还留在系统里。删除需要管理员密码，点一下在访达中显示，由你手动删除'],
-    samename: ['装有同名 App', '这台 Mac 上还有一个同名的 App，这些文件看起来属于旧版。不确定的话先别删'],
-    recent: ['最近有改动', '这些文件最近 30 天内还有改动，可能还在被别的程序使用。不确定的话先别删'],
+    daemonOn: ['后台程序仍在运行', 'App 已删除，但它安装的后台程序仍在运行。删除需要管理员密码，点击可在访达中显示，手动删除后重启生效。'],
+    daemon: ['留有后台程序', 'App 已删除，但它安装的后台程序仍留在系统中。删除需要管理员密码，点击可在访达中显示，需手动删除。'],
+    samename: ['装有同名 App', '这台 Mac 上有同名 App，这些文件可能属于旧版本。不确定时建议保留。'],
+    recent: ['最近有修改', '这些文件在 30 天内有过修改，可能仍被其他程序使用。不确定时建议保留。'],
   };
 
   function setMode(apps) {
@@ -75,7 +75,7 @@
     render();
   }
   $('appRefresh').onclick = () => { if (!ui.loading && !ui.busy) { ui.done = null; load(); } };
-  withTip($('appRefresh'), '刷新', '重新读取 App 和它们的文件');
+  withTip($('appRefresh'), '刷新', '重新读取 App 及其文件');
 
   // An app quit while the window was away: ask again which are running
   window.addEventListener('focus', async () => {
@@ -116,12 +116,20 @@
     }
   }
 
+  // A wait with nothing to count: the star ring, three stars going round
+  function waiting(text) {
+    const box = el('div', 'ua-reading'), stage = el('div', 'stage');
+    stage.append(starRing(18, 86, 4.5, true));
+    box.append(stage, el('div', '', text));
+    return box;
+  }
+
   function render() {
     sortButtons();
+    // Until the apps are read, the header waits and the ring holds the middle
+    $('appsMain').classList.toggle('reading', !ui.apps);
     if (!ui.apps) {
-      $('appCount').textContent = '';
-      $('appCaption').textContent = '正在读取…';
-      $('appList').replaceChildren();
+      $('appList').replaceChildren(waiting('正在读取 App…'));
       $('appBar').replaceChildren();
       return;
     }
@@ -132,6 +140,14 @@
     $('appCaption').textContent = `共 ${fmt(ui.apps.reduce((s, a) => s + whole(a), 0))}`;
     const rows = show(ui.apps);
     const gone = ui.gone ? show(ui.gone) : [];
+    // Leftovers take longer to find: a quiet line holds their place
+    if (!ui.gone) {
+      const h = el('div', 'ua-group'), seek = el('span', 'ua-seeking'), stage = el('span', 'stage');
+      stage.append(starRing(6, 5, 1.6, true));
+      seek.append(stage, '正在查找已卸载 App 的残留…');
+      h.append(seek);
+      rows.push(h);
+    }
     if (gone.length) {
       const h = el('div', 'ua-group');
       h.append(el('span', '', '已卸载 App 的残留'), el('span', 'sub', `${ui.gone.length} 个 · ${fmt(ui.gone.reduce((s, a) => s + whole(a), 0))}`));
@@ -149,7 +165,7 @@
     const wrap = el('div', 'ua-app' + (open ? ' open' : '') + (on ? ' picked' : ''));
     const row = el('div', 'ua-row'), mid = el('div'), name = el('div', 'name');
     name.append(el('span', '', a.name));
-    if (a.running) name.append(tag('运行中', '运行中', '卸载时会先退出它，没保存的内容会丢失', true));
+    if (a.running) name.append(tag('运行中', '运行中', '卸载前会先退出，未保存的内容将丢失', true));
     for (const k of a.tags || []) {
       if (!GONE_TAGS[k]) continue;
       const t = tag(GONE_TAGS[k][0], GONE_TAGS[k][0], GONE_TAGS[k][1], true);
@@ -256,14 +272,14 @@
     }
     for (const a of apps.filter((x) => !gone.includes(x))) {
       const r = results.find((x) => x.path === a.path);
-      done.push(el('span', 'warn', `${a.name} 未卸载：${r ? r.reason : '未知原因'}`));
+      done.push(el('span', 'warn', `${a.name}：${r ? r.reason : '原因未知'}`));
     }
     const skipped = [
       ...results.filter((r) => r.action !== 'trashed' && r.path !== r.app && gone.some((a) => a.path === r.app)),
       ...lres.filter((r) => r.action !== 'trashed'),
     ];
     if (skipped.length) {
-      done.push(tag(`跳过 ${skipped.length} 项`, '这些文件没有移走', [...new Set(skipped.map((r) => `${short(r.path)}：${r.reason}`))].join('\n')));
+      done.push(tag(`跳过 ${skipped.length} 项`, '以下文件未移动', [...new Set(skipped.map((r) => `${short(r.path)}：${r.reason}`))].join('\n')));
     }
     ui.done = done;
     ui.apps = ui.apps.filter((a) => !gone.includes(a));

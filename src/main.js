@@ -164,7 +164,7 @@ ipcMain.handle('apps:uninstall', async (_e, picks) => {
   const jobs = (Array.isArray(picks) ? picks : []).map((p) => p && appDetails.get(p.path) && {
     detail: appDetails.get(p.path), files: new Set(Array.isArray(p.files) ? p.files : []),
   }).filter(Boolean);
-  if (!jobs.length) return { results: [], error: '请重新打开这一页' };
+  if (!jobs.length) return { results: [], error: '数据已过期，请点刷新' };
   const results = await uninstaller.uninstallApps(jobs, {
     runningApps: runningAppPaths,
     bundleId: uninstaller.bundleId,
@@ -209,7 +209,7 @@ ipcMain.handle('leftovers:trash', async (_e, picks) => {
       if (want.has(f.full)) items.push({ path: f.full, bytes: f.bytes, level: 'leftover', leftoverId: g.id, groupKey: `leftover:${g.id}` });
     }
   }
-  if (!items.length) return { results: [], error: '请重新打开这一页' };
+  if (!items.length) return { results: [], error: '数据已过期，请点刷新' };
   const procs = new Set();
   const results = await cleaner.clean(items, {
     protect: await protect.load(protectFile(), legacyIgnoredFile()),

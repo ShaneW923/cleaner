@@ -17,7 +17,7 @@ const CHILD_ROOTS = [CACHES_DIR, DOT_CACHE_DIR, LOGS_DIR];
 //   type/level: see advisor.js TYPES; level overrides the type's default
 const EXTRA_TARGETS = [
   { rel: '.nvm/.cache', name: 'nvm', type: 'build',
-    reason: 'nvm 安装 Node 时下载的源码和编译文件，已经装好的 Node 不受影响' },
+    reason: 'nvm 安装 Node 时下载的源码和编译文件，不影响已安装的 Node' },
   { rel: '.npm/_cacache', name: 'npm', type: 'download' },
   { rel: '.npm/_npx', name: 'npx', type: 'download' },
   { rel: '.yarn/berry/cache', name: 'Yarn', type: 'download' },
@@ -25,7 +25,7 @@ const EXTRA_TARGETS = [
   { rel: '.gradle/caches', name: 'Gradle', type: 'download' },
   { rel: '.cargo/registry/cache', name: 'Cargo', type: 'download' },
   { rel: 'Library/Developer/Xcode/DerivedData', name: 'Xcode DerivedData', type: 'build',
-    reason: 'Xcode 编译项目时生成的中间文件，下次编译时重新生成（第一次会慢一些）' },
+    reason: 'Xcode 编译时生成的中间文件，下次编译时重新生成，首次会稍慢' },
 ].map((t) => ({ ...t, path: path.join(HOME, t.rel) }));
 
 // Known children of ~/.cache. Anything else there is treated as a generic tool cache.

@@ -18,7 +18,7 @@ test('refuses paths outside the allowed cache locations', async () => {
     path.join(HOME, '.nvm'),                 // ditto — holds installed Node
     path.join(HOME, '.npm', '_cacache', 'index-v5'),
   ]) {
-    await assert.rejects(assertSafeCacheTarget(p), /拒绝/, p);
+    await assert.rejects(assertSafeCacheTarget(p), /位置不允许/, p);
   }
 });
 

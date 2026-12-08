@@ -63,21 +63,21 @@ function monthOf(ms) {
 // What a folder IS — shown as the row's tag. The group (推荐 / 可以 / 不建议)
 // already says whether to delete; the reason says what deleting costs.
 const TYPES = {
-  installer: { level: 'recommend', reason: 'App 自动更新时下载的安装包，更新装好后就没用了，删了没影响' },
-  download:  { level: 'recommend', reason: '开发工具下载的安装包和依赖，下次用到时自动重新下载' },
+  installer: { level: 'recommend', reason: 'App 自动更新时下载的安装包，更新完成后不再需要' },
+  download:  { level: 'recommend', reason: '开发工具下载的安装包和依赖，需要时会自动重新下载' },
   build:     { level: 'recommend', reason: '编译时生成的中间文件，下次编译时重新生成' },
-  crash:     { level: 'recommend', reason: 'App 崩溃时留下的报告，删了没影响' },
-  oldversion:{ level: 'recommend', reason: 'Homebrew 升级后留下的旧版本和过期下载。由 Homebrew 自带的清理命令删除，正在用的版本不受影响' },
-  log:       { level: 'recommend', reason: '运行日志，删了没影响' },
-  web:       { level: 'ok', reason: '网页、图片和脚本的缓存，删了页面要重新加载，第一次打开会慢一点' },
-  image:     { level: 'ok', reason: '缩略图、封面这类图片缓存，删了会重新下载' },
-  network:   { level: 'ok', reason: 'App 联网时缓存的数据，删了会重新获取' },
+  crash:     { level: 'recommend', reason: 'App 崩溃时生成的报告，删除不影响使用' },
+  oldversion:{ level: 'recommend', reason: 'Homebrew 升级后留下的旧版本和过期下载，由 Homebrew 自带命令清理，不影响当前版本' },
+  log:       { level: 'recommend', reason: '运行日志，删除不影响使用' },
+  web:       { level: 'ok', reason: '网页、图片和脚本的缓存，删除后首次打开网页会稍慢' },
+  image:     { level: 'ok', reason: '缩略图、封面等图片，删除后会重新下载' },
+  network:   { level: 'ok', reason: 'App 联网时缓存的数据，删除后会重新获取' },
   chat:      { level: 'ok', reason: '' }, // reason decided by the content check below
-  appcache:  { level: 'ok', reason: 'App 自己的缓存，下次打开时重建，第一次会慢一点' },
-  toolcache: { level: 'ok', reason: '命令行工具的缓存，删了需要时会重建' },
-  model:     { level: 'ok', reason: '下载的 AI 模型，删了下次用到要重新下载，可能很大很慢' },
-  runtime:   { level: 'ok', reason: '工具正在使用的运行环境，删了下次启动时会重新下载' },
-  system:    { level: 'keep', reason: 'macOS 系统组件的缓存，系统会自己管理，清理收益很小' },
+  appcache:  { level: 'ok', reason: 'App 自身的缓存，下次打开时重建，首次会稍慢' },
+  toolcache: { level: 'ok', reason: '命令行工具的缓存，需要时会重建' },
+  model:     { level: 'ok', reason: '已下载的 AI 模型，删除后需重新下载，体积可能很大' },
+  runtime:   { level: 'ok', reason: '工具使用的运行环境，删除后下次启动时重新下载' },
+  system:    { level: 'keep', reason: 'macOS 系统组件的缓存，由系统自行管理，清理收益很小' },
 };
 
 // Returns { kind, type, displayName, level, reason, tags }
@@ -88,7 +88,7 @@ function advise(item) {
   const out = adviseBase(item);
   if (item.appRunning && out.kind === 'app') {
     out.tags.push('running');
-    out.reason += `。${item.appName} 正在运行，先退出再删，否则它会马上写回来`;
+    out.reason += `。${item.appName} 正在运行，清理时会跳过，退出后重新扫描即可清理`;
   }
   if (item.partial) out.tags.push('partial');
   return out;
@@ -138,7 +138,7 @@ function adviseBase(item) {
   const out = result(kind, type, item.appName || folder);
 
   if (type === 'installer' && c && c.installerBytes) {
-    out.reason = `约 ${fmt(c.installerBytes)} 是 App 自动更新时下载的安装包，更新装好后就没用了，删了没影响`;
+    out.reason = `其中约 ${fmt(c.installerBytes)} 是 App 更新时下载的安装包，更新完成后不再需要`;
   }
   if (type === 'web' && c && c.judged && c.mediaRatio >= 0.2) {
     out.reason += `。其中约 ${fmt(c.mediaBytes)} 是网页图片`;
@@ -148,14 +148,14 @@ function adviseBase(item) {
       // B: we looked inside and can tell
       if (c.mediaRatio >= 0.3 && c.mediaBytes >= 50e6) {
         out.tags.push('media');
-        out.reason = `里面约 ${fmt(c.mediaBytes)} 是图片或视频，可能有聊天原图。删了要重新下载，过期的原图可能找不回`;
+        out.reason = `约 ${fmt(c.mediaBytes)} 是图片或视频，可能含聊天原图；过期的原图删除后可能无法找回`;
       } else {
-        out.reason = `检查过内容，主要是程序缓存，图片视频只占 ${Math.round(c.mediaRatio * 100)}%。删了下次打开会慢一点`;
+        out.reason = `已检查内容：主要是程序缓存，图片和视频仅占 ${Math.round(c.mediaRatio * 100)}%，删除后首次打开会稍慢`;
       }
     } else {
       // A: fallback when we couldn't look inside
       out.tags.push('maybechat');
-      out.reason = '聊天 App 的缓存里可能有收到的图片和文件，删了需要重新下载';
+      out.reason = '聊天 App 的缓存，可能含收到的图片和文件，删除后需重新下载';
     }
   }
 
@@ -163,7 +163,7 @@ function adviseBase(item) {
     out.tags.push('orphan');
     // The group still follows the type: crash reports or installers are
     // harmless to delete even when we can't tell which app left them.
-    out.reason = '没找到对应的 App，可能是已卸载 App 的残留' +
+    out.reason = '找不到对应的 App，可能是已卸载 App 的残留' +
       (item.mtimeMs ? `，最后修改于 ${monthOf(item.mtimeMs)}` : '') + `。${out.reason}`;
   }
   return out;

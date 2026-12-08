@@ -164,10 +164,10 @@ function scanCaches({ onItem, onProgress }) {
 async function assertSafeCacheTarget(target, leftoverId) {
   const resolved = path.resolve(target);
   if (leftoverId ? !isLeftoverTarget(resolved, leftoverId) : !isAllowedTarget(resolved)) {
-    throw new Error(`拒绝：不在允许清理的位置 (${target})`);
+    throw new Error('位置不允许清理');
   }
   const stat = await fs.lstat(resolved);
-  if (stat.isSymbolicLink()) throw new Error(`拒绝：这是一个替身/符号链接 (${target})`);
+  if (stat.isSymbolicLink()) throw new Error('是替身，已跳过');
   return resolved;
 }
 
