@@ -26,8 +26,12 @@ function createWindow() {
     title: 'Cleaner',
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 16, y: 13 },
-    // Match the CSS background so there's no white flash on launch
-    backgroundColor: '#090805',
+    // The desktop shows through, blurred by macOS ("under-window" material);
+    // the page lays a thin dark layer on top (see body in style.css).
+    // In the background the window turns solid grey, like other apps.
+    vibrancy: 'under-window',
+    visualEffectState: 'followWindow',
+    backgroundColor: '#00000000',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,

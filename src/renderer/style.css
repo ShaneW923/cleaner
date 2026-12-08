@@ -12,7 +12,7 @@
   --stone-3: #3d3622;     /* 不建议 */
   --star: #ffffff;
   --star-cool: #b8ad8c;   /* stars of things in the Trash */
-  --hollow: #120e07;      /* inside a selected stone */
+  --hollow: rgb(255 226 125 / .06); /* inside a selected stone: see-through, like the window */
   --line-strong: #ffffff30;
   --warn: #f0c27a;
   --warn-bg: #f0c27a22;
@@ -30,7 +30,10 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; }
-body { margin: 0; background: var(--bg); color: var(--ink); display: flex; flex-direction: column; overflow: hidden; user-select: none; }
+@media (prefers-reduced-transparency: reduce) { body { background: var(--bg) !important; } }
+/* See-through window: a thin dark layer over the blurred desktop (main.js sets the material).
+   With 降低透明度 on in System Settings, the page is solid again. */
+body { margin: 0; background: rgb(9 8 5 / .3); color: var(--ink); display: flex; flex-direction: column; overflow: hidden; user-select: none; }
 button { font: inherit; color: inherit; cursor: pointer; }
 
 /* Title bar (window is frameless with inset traffic lights) */
@@ -129,7 +132,8 @@ main { flex: 1; position: relative; min-height: 0; }
 .panel-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px 0 0; border-top: 1px solid var(--line); }
 .muted { color: var(--muted); }
 .primary { background: var(--accent); color: var(--accent-ink); border: none; border-radius: 99px; padding: 9px 20px; font-weight: 600; }
-.primary:disabled { opacity: .35; cursor: default; }
+/* Not ready yet: glass, not a dim yellow */
+.primary:disabled { background: rgb(255 255 255 / .08); color: #fffbea66; cursor: default; }
 .ghost { background: none; border: 1px solid var(--line-strong); border-radius: 99px; padding: 9px 20px; }
 
 /* Garden */
@@ -138,16 +142,18 @@ main { flex: 1; position: relative; min-height: 0; }
 .stone { cursor: pointer; transform-box: fill-box; transform-origin: center; transition: transform .75s var(--spring); }
 .stone.hot { transform: scale(1.03); }
 .stone.other { cursor: default; }
-.stone path.body { stroke: transparent; stroke-width: 1.3; transition: fill .25s, stroke .25s; }
-/* The edge keeps two pale stones apart when one grows under the pointer */
-.stone.recommend:not(.selected) path.body { fill: color-mix(in srgb, #eec25a var(--tone), #fff2bf); stroke: var(--bg); stroke-width: 2; }
-.stone.ok path.body { fill: #342812; stroke: #b99f5466; }
-.stone.keep path.body { fill: #1a140a; stroke: #b99f5433; }
+/* On the see-through window only 推荐清理 is solid; the other stones are glass.
+   Each stone is drawn a little smaller than its cell, so a thin gap parts neighbours. */
+.stone path.body { stroke: transparent; stroke-width: 1.3; transition: fill .25s, stroke .25s; transform-box: fill-box; transform-origin: center; transform: scale(.975); }
+.stone.recommend:not(.selected) path.body { fill: color-mix(in srgb, #eec25a var(--tone), #fff2bf); }
+.stone.ok path.body { fill: rgb(255 246 220 / .12); }
+/* 不建议 is barely there: a faint fill and a thin edge */
+.stone.keep path.body { fill: rgb(255 246 220 / .035); stroke: rgb(255 255 255 / .14); stroke-width: 1; }
 .stone text { pointer-events: none; font-family: var(--serif); font-weight: 300; text-anchor: middle; }
 .stone text.size { opacity: .8; }
 .stone.recommend text { fill: var(--accent-ink); }
 .stone.ok text { fill: var(--ink); }
-.stone.keep text { fill: #b9b19b; }
+.stone.keep text { fill: #d9d2bd; }
 /* Selected: the stone turns clear, as if already emptied, with a yellow edge */
 .stone.selected path.body { fill: var(--hollow); stroke: var(--accent); }
 .stone.selected text { fill: #ffeeb1; }
@@ -161,7 +167,7 @@ main { flex: 1; position: relative; min-height: 0; }
 #sky { position: absolute; inset: 0; width: 100%; height: 100%; }
 .free-area path { fill: transparent; }
 /* The outline keeps stars from touching the letters */
-.free-area text, .gone text { text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: var(--bg); stroke-width: 8px; stroke-linejoin: round; }
+.free-area text, .gone text { text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: rgb(9 8 5 / .18); stroke-width: 5px; stroke-linejoin: round; }
 .free-area text { fill: var(--ink); }
 .free-area .free-label { font-size: 12px; fill: var(--muted); }
 .free-area .free-num { font-size: 26px; font-weight: 200; font-variant-numeric: tabular-nums; }
