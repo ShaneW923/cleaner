@@ -11,6 +11,11 @@ const oplog = require('./oplog');
 const homebrew = require('./homebrew');
 const { isInstalled, findLeftovers } = require('./leftovers');
 
+// The app is called Vacuum. Saved settings (protected.json) stay in the
+// folder the app used before the rename, so nothing is lost.
+app.setPath('userData', path.join(app.getPath('appData'), 'cleaner'));
+app.setName('Vacuum');
+
 let win;
 let currentScan = null;
 // Scanner records from the latest scan, by groupKey. Cleaning works only from
@@ -23,7 +28,7 @@ function createWindow() {
     height: 760,
     minWidth: 860,
     minHeight: 540,
-    title: 'Cleaner',
+    title: 'Vacuum',
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 16, y: 13 },
     // The desktop shows through, blurred by macOS ("under-window" material);
@@ -241,5 +246,9 @@ ipcMain.handle('protect:save', (_e, ids) => protect.save(protectFile(), ids));
 ipcMain.handle('disk', diskFree);
 
 nativeTheme.themeSource = 'dark'; // the interface is dark only
-app.whenReady().then(createWindow);
+app.whenReady().then(() => {
+  // When run with `npm start` the Dock would show Electron's icon
+  if (app.dock) app.dock.setIcon(nativeImage.createFromPath(path.join(__dirname, 'assets', 'icon.png')));
+  createWindow();
+});
 app.on('window-all-closed', () => app.quit());
