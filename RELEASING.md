@@ -31,7 +31,7 @@ macOS 15 起，“右键 → 打开”已经不能绕过，只能走系统设置
 5. 发到 GitHub Releases：
 
    ```bash
-   gh release create v0.2.0 dist/Vacuum-0.2.0-universal.dmg dist/Vacuum-0.2.0-universal.zip dist/latest-mac.yml --title "Vacuum 0.2.0" --notes "..."
+   gh release create v1.0.0 dist/Vacuum-1.0.0-universal.dmg dist/Vacuum-1.0.0-universal.zip dist/latest-mac.yml --title "Vacuum 1.0.0" --notes "..."
    ```
 
    落地页的下载按钮链到：
