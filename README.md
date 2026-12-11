@@ -44,7 +44,12 @@
 
 ## 下载
 
-在 [Releases](https://github.com/ShaneW923/cleaner/releases) 下载 `Vacuum-x.y.z-universal.dmg`，打开后把 Vacuum 拖进“应用程序”。支持 macOS 11 及以上，Apple 芯片和 Intel 芯片都可以用。
+在 [Releases](https://github.com/ShaneW923/cleaner/releases) 下载对应芯片的 dmg，打开后把 Vacuum 拖进“应用程序”。支持 macOS 11 及以上。
+
+- Apple 芯片（M1 及之后）：`Vacuum-x.y.z-arm64.dmg`
+- Intel 芯片：`Vacuum-x.y.z-x64.dmg`
+
+不确定是哪种：点左上角苹果菜单 →“关于本机”，看“芯片”还是“处理器”那一行。
 
 Vacuum 没有经过 Apple 公证，第一次打开会被拦住：打开 **系统设置 → 隐私与安全性**，拉到最下面，点“已阻止 ‘Vacuum’”旁边的**仍要打开**，输入电脑密码。只需要这一次。
 

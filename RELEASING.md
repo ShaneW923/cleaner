@@ -13,7 +13,7 @@ macOS 15 起，“右键 → 打开”已经不能绕过，只能走系统设置
 ## 每次发布
 
 1. 改 `package.json` 里的 `version`，运行 `npm test`
-2. 打包（同时支持 Apple 芯片和 Intel）：
+2. 打包，Apple 芯片和 Intel 各出一个包（打完会自动把 dmg 再压缩一次，约小四分之一）：
 
    ```bash
    npm run dist
@@ -31,18 +31,19 @@ macOS 15 起，“右键 → 打开”已经不能绕过，只能走系统设置
 5. 发到 GitHub Releases：
 
    ```bash
-   gh release create v1.0.0 dist/Vacuum-1.0.0-universal.dmg dist/Vacuum-1.0.0-universal.zip dist/latest-mac.yml --title "Vacuum 1.0.0" --notes "..."
+   gh release create v1.0.0 dist/Vacuum-1.0.0-*.dmg dist/Vacuum-1.0.0-*.zip dist/latest-mac.yml --title "Vacuum 1.0.0" --notes "..."
    ```
 
    落地页的下载按钮链到：
-   `https://github.com/ShaneW923/cleaner/releases/latest/download/Vacuum-<版本>-universal.dmg`
+   `https://github.com/ShaneW923/cleaner/releases/latest/download/Vacuum-<版本>-arm64.dmg`（Intel 版把 `arm64` 换成 `x64`）
 
 ## 产物
 
 | 文件 | 用途 |
 |---|---|
-| `Vacuum-x.y.z-universal.dmg` | 给用户下载，Apple 芯片和 Intel 芯片都能用，macOS 11 起 |
-| `Vacuum-x.y.z-universal.zip`、`latest-mac.yml` | 留给以后的自动更新 |
+| `Vacuum-x.y.z-arm64.dmg` | 给 Apple 芯片的 Mac 下载，约 75 MB，macOS 11 起 |
+| `Vacuum-x.y.z-x64.dmg` | 给 Intel 芯片的 Mac 下载，约 86 MB |
+| `Vacuum-x.y.z-*.zip`、`latest-mac.yml` | 留给以后的自动更新 |
 
 `npm run build` 仍然可以很快打出一个只给本机用的 `.app`。
 

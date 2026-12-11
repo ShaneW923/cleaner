@@ -8,7 +8,7 @@
     "start": "electron .",
     "test": "node --test test/*.test.js",
     "build": "electron-builder --mac dir",
-    "dist": "electron-builder --mac --universal",
+    "dist": "electron-builder --mac --arm64 --x64 && node scripts/compress-dmg.js",
     "verify-release": "sh scripts/verify-release.sh"
   },
   "devDependencies": {
