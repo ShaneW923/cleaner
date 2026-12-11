@@ -7,7 +7,9 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test test/*.test.js",
-    "build": "electron-builder --mac dir"
+    "build": "electron-builder --mac dir",
+    "dist": "electron-builder --mac --universal",
+    "verify-release": "sh scripts/verify-release.sh"
   },
   "devDependencies": {
     "electron": "33.2.1",
@@ -16,20 +18,41 @@
   "build": {
     "appId": "com.shanwang.vacuum",
     "productName": "Vacuum",
+    "artifactName": "${productName}-${version}-${arch}.${ext}",
     "mac": {
       "target": [
         {
-          "target": "dir",
-          "arch": ["arm64"]
+          "target": "dmg"
+        },
+        {
+          "target": "zip"
         }
       ],
       "icon": "build/icon.icns",
       "category": "public.app-category.utilities",
-      "identity": null
+      "identity": "-",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "minimumSystemVersion": "11.0",
+      "notarize": true
     },
-    "files": ["src/**/*", "package.json"],
+    "dmg": {
+      "title": "${productName} ${version}"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
     "directories": {
       "output": "dist"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "ShaneW923",
+      "repo": "cleaner",
+      "releaseType": "draft"
     }
   }
 }
