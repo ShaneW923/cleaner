@@ -2,6 +2,8 @@
 
 一个给自己用的 Mac 清理工具：扫描缓存、日志和开发工具缓存，告诉你每个文件夹是什么、删了会怎样。没有代价的直接删除，有代价的移到废纸篓。
 
+官网：https://shanew923.github.io/starsweep/
+
 ## 能做什么
 
 - **扫描范围**：`~/Library/Caches`、`~/Library/Logs`、`~/.cache`，以及 nvm、npm、Yarn、Bun、Gradle、Cargo、Xcode DerivedData 的缓存，和 Homebrew 旧版本。结果边扫边出，可以中途停止
@@ -61,7 +63,7 @@ StarSweep 没有经过 Apple 公证，第一次打开会被拦住：打开 **系
 
 ```bash
 git clone https://github.com/ShaneW923/starsweep.git
-cd cleaner
+cd starsweep
 npm install
 npm start
 ```
