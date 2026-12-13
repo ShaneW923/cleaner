@@ -7,11 +7,12 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 
+const { build: { productName } } = require('../package.json');
 const dist = path.join(__dirname, '..', 'dist');
 const yml = path.join(dist, 'latest-mac.yml');
 let manifest = fs.existsSync(yml) ? fs.readFileSync(yml, 'utf8') : null;
 
-for (const name of fs.readdirSync(dist).filter((f) => f.endsWith('.dmg'))) {
+for (const name of fs.readdirSync(dist).filter((f) => f.startsWith(`${productName}-`) && f.endsWith('.dmg'))) {
   const file = path.join(dist, name);
   const tmp = path.join(dist, `${name}.ulmo.dmg`);
   const before = fs.statSync(file).size;

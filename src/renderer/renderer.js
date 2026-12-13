@@ -246,7 +246,7 @@ function row(it, { isProtected = false } = {}) {
   cb.disabled = isProtected;
   cb.onchange = () => toggle(it.id);
 
-  const icon = it.icon ? Object.assign(el('img'), { src: it.icon }) : el('span');
+  const icon = it.icon ? Object.assign(el('img', it.iconKind === 'app' ? 'app-icon' : ''), { src: it.icon, alt: '' }) : el('span');
 
   const name = el('div', 'name');
   const tags = el('div', 'tags');
@@ -497,7 +497,7 @@ window.cleaner.onItem((it) => {
     // only status tags are combined across folders.
     const status = new Set([...prev.tags, ...it.tags].filter((t) => STATUS_TAGS.has(t)));
     if (it.bytes > Math.max(...Object.values(prev.pathBytes))) {
-      Object.assign(prev, { reason: it.reason, tags: it.tags.slice(), icon: it.icon || prev.icon });
+      Object.assign(prev, { reason: it.reason, tags: it.tags.slice(), icon: it.icon || prev.icon, iconKind: it.icon ? it.iconKind : prev.iconKind });
     }
     prev.tags = [...prev.tags.filter((t) => !STATUS_TAGS.has(t)), ...status];
     prev.bytes += it.bytes;

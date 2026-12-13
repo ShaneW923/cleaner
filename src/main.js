@@ -11,10 +11,10 @@ const oplog = require('./oplog');
 const homebrew = require('./homebrew');
 const { isInstalled, findLeftovers } = require('./leftovers');
 
-// The app is called Vacuum. Saved settings (protected.json) stay in the
+// The app is called StarSweep. Saved settings (protected.json) stay in the
 // folder the app used before the rename, so nothing is lost.
 app.setPath('userData', path.join(app.getPath('appData'), 'cleaner'));
-app.setName('Vacuum');
+app.setName('StarSweep');
 
 let win;
 let currentScan = null;
@@ -28,7 +28,7 @@ function createWindow() {
     height: 760,
     minWidth: 860,
     minHeight: 540,
-    title: 'Vacuum',
+    title: 'StarSweep',
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 16, y: 13 },
     // The desktop shows through, blurred by macOS ("under-window" material);
@@ -78,7 +78,7 @@ ipcMain.handle('scan:start', async () => {
     onItem: async (item) => {
       if (!records.has(item.groupKey)) records.set(item.groupKey, []);
       records.get(item.groupKey).push(item);
-      send('scan:item', { ...item, icon: await appIcon(item.iconPath) });
+      send('scan:item', { ...item, iconKind: item.iconPath?.endsWith('.app') ? 'app' : 'folder', icon: await appIcon(item.iconPath) });
     },
     onProgress: (p) => send('scan:progress', p),
   });

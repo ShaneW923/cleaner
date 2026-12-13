@@ -88,12 +88,12 @@ const exec = (cmd, args) => new Promise((resolve) => {
   execFile(cmd, args, (e, _out, stderr) => resolve(e ? String(stderr || e.message).trim() : null));
 });
 // Runs cmd as root. macOS's password dialog names the app that asks, so the
-// command runs from a small applet named Vacuum, made in a private temp
+// command runs from a small applet named StarSweep, made in a private temp
 // folder and deleted afterwards. Returns null, or why it didn't run.
 async function runAsAdmin(cmd) {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vacuum-admin-'));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'starsweep-admin-'));
   try {
-    const app = path.join(dir, 'Vacuum.app'), out = path.join(dir, 'result');
+    const app = path.join(dir, 'StarSweep.app'), out = path.join(dir, 'result');
     const made = await exec('/usr/bin/osacompile', ['-o', app, '-e', appletSource(cmd, out)]);
     if (made) return made;
     const opened = await exec('/usr/bin/open', ['-W', '-n', app]);

@@ -1,5 +1,7 @@
+/* System New York stays on the user's Mac; it is never bundled. */
+@font-face { font-family: "StarSweep Serif"; src: url("file:///System/Library/Fonts/NewYork.ttf"); font-style: normal; font-weight: 1 1000; font-display: swap; }
 /* Night sky: near-black ground, everything on one flat plane, soft moonlight
-   yellow stones with a few stars, stars for free space. Every tone leans to the same yellow. Dark only. */
+   yellow content and pearl controls, stars for free space. Dark only. */
 :root {
   --bg: #090805;
   --ink: #fffbea;
@@ -7,6 +9,10 @@
   --line: #ffffff14;
   --accent: #ffe27d;
   --accent-ink: #2a2000;
+  /* Controls are pearl; content keeps the independently themed moonlight yellow. */
+  --control: #f4eee9;
+  --control-fill: linear-gradient(135deg, #fffcf1 0%, #fbf1d6 28%, #f4e2ea 64%, #e7e4f5 100%);
+  --control-ink: #221d22;
   --stone-1: #ffe28a;     /* 推荐清理 */
   --stone-2: #8f7d49;     /* 可以清理 */
   --stone-3: #3d3622;     /* 不建议 */
@@ -16,7 +22,7 @@
   --line-strong: #ffffff30;
   --warn: #f0c27a;
   --warn-bg: #f0c27a22;
-  --serif: ui-serif, "New York", "Songti SC", serif;
+  --serif: "StarSweep Serif", "Songti SC", serif;
   --spring: linear(0.000,0.199,0.458,0.725,0.961,1.141,1.255,1.304,1.298,1.252,1.183,1.106,1.035,0.977,0.937,0.917,0.913,0.922,0.940,0.961,0.983,1.001,1.014,1.022,1.025,1.023,1.019,1.013,1.007,1.002,0.997,0.994,0.993,0.993,0.994,0.996,0.997,0.999,1.000,1.001,1);
   color-scheme: dark;
   font: 13px/1.45 -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif;
@@ -44,7 +50,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .modes { -webkit-app-region: no-drag; display: flex; gap: 2px; padding: 3px; border-radius: 99px; background: #ffffff0d; }
 .modes button { border: 0; background: none; color: var(--muted); padding: 5px 18px; border-radius: 99px; font-size: 13px; transition: background .2s, color .2s; }
 .modes button:hover { color: var(--ink); }
-.modes button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.modes button.on { background: var(--control); background: var(--control-fill); color: var(--control-ink); font-weight: 600; }
 .link { background: none; border: none; padding: 4px 0; color: var(--muted); }
 .link:hover { color: var(--ink); }
 
@@ -98,9 +104,10 @@ main { flex: 1; position: relative; min-height: 0; }
 .more:hover { color: var(--ink); }
 
 .rows { list-style: none; margin: 0; padding: 0; }
-.row { display: grid; grid-template-columns: 16px 18px 1fr auto; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); cursor: default; }
+.row { display: grid; grid-template-columns: 13px 24px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); cursor: default; }
 .row:hover, .row.hot { background: linear-gradient(90deg, transparent, var(--line) 20%, var(--line) 80%, transparent); }
-.row img { width: 18px; height: 18px; }
+.row img { width: 24px; height: 24px; object-fit: contain; }
+.row img.app-icon { transform: scale(1.2); }
 .row .name { min-width: 0; }
 .row .name .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
@@ -122,17 +129,16 @@ main { flex: 1; position: relative; min-height: 0; }
 .badge { font-size: 10px; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 0 5px; margin-left: 6px; }
 
 /* Square checkbox with a tick */
-.check { appearance: none; width: 16px; height: 16px; flex: none; border-radius: 4px; border: 1.5px solid var(--muted); margin: 0; display: grid; place-items: center; cursor: pointer; }
+.check { appearance: none; width: 13px; height: 13px; flex: none; border-radius: 3px; border: 1.25px solid var(--muted); margin: 0; display: grid; place-items: center; cursor: pointer; }
 .check:hover:enabled { border-color: var(--ink); }
 .check:disabled { opacity: .45; pointer-events: none; }
-.check:checked { border-color: var(--accent); background: var(--accent); }
-.check:indeterminate { border-color: var(--accent); background: var(--accent); }
-.check:indeterminate::after { content: ""; width: 8px; height: 2px; background: var(--accent-ink); border-radius: 1px; }
-.check:checked::after { content: ""; width: 4px; height: 8px; margin-top: -2px; border: solid var(--accent-ink); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.check:checked, .check:indeterminate { border-color: transparent; background: var(--control); background: var(--control-fill); }
+.check:indeterminate::after { content: ""; width: 6px; height: 1.5px; background: var(--control-ink); border-radius: 1px; }
+.check:checked::after { content: ""; width: 3px; height: 6px; margin-top: -1.5px; border: solid var(--control-ink); border-width: 0 1.75px 1.75px 0; transform: rotate(45deg); }
 
 .panel-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px 0 0; border-top: 1px solid var(--line); }
 .muted { color: var(--muted); }
-.primary { background: var(--accent); color: var(--accent-ink); border: none; border-radius: 99px; padding: 9px 20px; font-weight: 600; }
+.primary { background: var(--control); background: var(--control-fill); color: var(--control-ink); border: none; border-radius: 99px; padding: 9px 20px; font-weight: 600; }
 /* Not ready yet: glass, not a dim yellow */
 .primary:disabled { background: rgb(255 255 255 / .08); color: #fffbea66; cursor: default; }
 .ghost { background: none; border: 1px solid var(--line-strong); border-radius: 99px; padding: 9px 20px; }
@@ -198,7 +204,7 @@ body.fresh .panel { opacity: 0; transform: translateX(-24px); pointer-events: no
 .pre-sky .s.y { fill: #ffe9a6; }
 .moon-stage { position: relative; width: 300px; height: 300px; display: grid; place-items: center; }
 /* The moon: the one solid thing on the page */
-.big-scan { position: relative; width: 148px; height: 148px; border: none; border-radius: 50%; background: var(--accent); color: var(--accent-ink);
+.big-scan { position: relative; width: 148px; height: 148px; border: none; border-radius: 50%; background: var(--control); background: var(--control-fill); color: var(--control-ink);
   font-size: 18px; font-weight: 600; transition: transform .6s cubic-bezier(.3, 1.4, .5, 1); }
 .big-scan:hover:enabled { transform: scale(1.04); }
 .big-scan:disabled { cursor: default; transform: scale(.92); font-size: 15px; font-weight: 500; }
@@ -245,9 +251,6 @@ body.mode-apps #scanBtn { display: none !important; }
 .ua-refresh:hover svg { stroke: var(--ink); }
 .ua-refresh.spin svg { animation: ua-spin .8s linear infinite; }
 @keyframes ua-spin { from { transform: translateY(1px); } to { transform: translateY(1px) rotate(360deg); } }
-/* Smaller ticks on this page */
-.apps-page .check { width: 13px; height: 13px; border-radius: 3px; border-width: 1.25px; }
-.apps-page .check:checked::after { width: 3px; height: 6px; margin-top: -1.5px; border-width: 0 1.75px 1.75px 0; }
 /* Reading: the header waits, the star ring holds the middle */
 .apps-page.reading .ua-top { visibility: hidden; }
 .ua-reading { height: 100%; min-height: 300px; display: grid; place-content: center; justify-items: center; gap: 22px; color: var(--muted); font-size: 13px; }

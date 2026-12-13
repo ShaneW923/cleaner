@@ -1,9 +1,9 @@
 #!/bin/sh
 # Check built releases the way a stranger's Mac will: open each dmg,
 # and ask macOS whether it would let the app inside run.
-# Usage: npm run verify-release [-- path/to/Vacuum.dmg ...]
+# Usage: npm run verify-release [-- path/to/StarSweep.dmg ...]
 set -u
-[ $# -gt 0 ] || set -- dist/*.dmg
+[ $# -gt 0 ] || set -- dist/StarSweep-*.dmg
 [ -f "$1" ] || { echo "没有找到 dmg，先运行 npm run dist"; exit 1; }
 
 total=0
@@ -12,8 +12,8 @@ for dmg in "$@"; do
   if ! hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg" >/dev/null 2>&1; then
     echo "$dmg"; echo "  ✗ dmg 打不开"; total=1; rmdir "$mnt"; continue
   fi
-  app="$mnt/Vacuum.app"
-  bin="$app/Contents/MacOS/Vacuum"
+  app="$mnt/StarSweep.app"
+  bin="$app/Contents/MacOS/StarSweep"
   fail=0
   check() { if eval "$2" >/dev/null 2>&1; then echo "  ✓ $1"; else echo "  ✗ $1"; fail=1; fi; }
 
@@ -26,7 +26,7 @@ for dmg in "$@"; do
   esac
 
   echo "$dmg（$(du -h "$dmg" | cut -f1 | tr -d ' ')）"
-  check "里面有 Vacuum.app"                    "[ -d \"$app\" ]"
+  check "里面有 StarSweep.app"                    "[ -d \"$app\" ]"
   check "只装了 $chip 的版本"                  "[ \"\$(lipo -archs \"$bin\")\" = \"$want\" ]"
   check "签名完整（下载后不会显示“已损坏”）" "codesign --verify --deep --strict \"$app\""
   check "开了硬化运行时"                       "codesign -dvv \"$app\" 2>&1 | grep -q 'flags=.*runtime'"

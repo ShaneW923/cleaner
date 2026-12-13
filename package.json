@@ -16,8 +16,8 @@
     "electron-builder": "^26.18.0"
   },
   "build": {
-    "appId": "com.shanwang.vacuum",
-    "productName": "Vacuum",
+    "appId": "com.shanwang.starsweep",
+    "productName": "StarSweep",
     "artifactName": "${productName}-${version}-${arch}.${ext}",
     "mac": {
       "target": [
