@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>Vacuum logo 草图 3</title>
+<style>
+  :root { --bg:#090805; --ink:#fffbea; --muted:#aea791; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.5 -apple-system, "PingFang SC", sans-serif; padding:36px 44px 80px; }
+  h1 { font-size:22px; font-weight:600; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 32px; max-width:760px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:30px 24px; }
+  .card { display:flex; flex-direction:column; align-items:center; gap:10px; }
+  .card svg.big { width:100%; max-width:220px; height:auto; filter:drop-shadow(0 10px 18px rgb(0 0 0 / .35)); }
+  .card b { font-size:15px; font-weight:600; }
+  .card .why { color:var(--muted); font-size:12.5px; text-align:center; max-width:230px; }
+  h2 { font-size:15px; font-weight:600; margin:44px 0 14px; color:var(--muted); }
+  .dock { display:flex; flex-wrap:wrap; align-items:flex-end; gap:20px 26px; padding:16px 22px; border-radius:18px; margin-bottom:14px; }
+  .dock .one { display:flex; align-items:flex-end; gap:8px; }
+  .night { background:#090805; outline:1px solid rgb(255 251 234 / .08); }
+  .purple { background:linear-gradient(135deg, #3b3170, #7a4f8f); }
+  .light { background:#e9e6df; }
+  .tag { width:70px; font-size:12px; opacity:.7; align-self:center; }
+  .light .tag { color:#3a362c; }
+</style>
+</head>
+<body>
+<h1>Vacuum · logo 草图 3（更粗）</h1>
+<p class="sub">同样六个方向，主形全部加粗、放大，占满方块：线条约粗一半，主体占到方块的七八成。下面是缩到 Dock 大小、放在三种壁纸上的样子。</p>
+<div class="grid" id="big"></div>
+<h2>缩小后（128 · 64 · 32 px）</h2>
+<div id="docks"></div>
+
+<script>
+const MOON = '#ffe27d';
+let uid = 0;
+const id = p => p + (++uid);
+
+function glint(x, y, r) {
+  const k = r * .16;
+  return `M${x} ${y - r}Q${x + k} ${y - k} ${x + r} ${y}Q${x + k} ${y + k} ${x} ${y + r}Q${x - k} ${y + k} ${x - r} ${y}Q${x - k} ${y - k} ${x} ${y - r}Z`;
+}
+function grad(name, a, b, x1 = 0, y1 = 0, x2 = 0, y2 = 1) {
+  return `<linearGradient id="${name}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+}
+
+// 1 黑底 V 漏斗：一个粗白 V，月光黄的星正被吸进去
+function funnel() {
+  return { bg: '#0d0c12', body: `
+    <path d="M262 262 L512 760 L762 262" fill="none" stroke="#fff" stroke-width="230" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="512" cy="392" r="84" fill="${MOON}"/>
+    <circle cx="512" cy="196" r="40" fill="${MOON}" opacity=".7"/>` };
+}
+
+// 2 彗星：一颗白色彗星扫过，尾巴就是一下「扫」
+function comet() {
+  const g = id('g'), t = id('t');
+  return { defs: grad(g, '#6a5cff', '#3b2fc4') + `<linearGradient id="${t}" x1="150" y1="880" x2="645" y2="370" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".15"/><stop offset=".6" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff"/></linearGradient>`,
+    bg: `url(#${g})`, body: `
+    <path d="M500 230 Q300 450 150 880 Q520 690 790 510 A190 190 0 1 0 500 230Z" fill="url(#${t})"/>
+    <circle cx="645" cy="370" r="190" fill="#fff"/>
+    <path d="${glint(250, 280, 64)}" fill="${MOON}"/>` };
+}
+
+// 3 黑洞：深靛底，黑色的洞，一圈白到月光黄的吸积环
+function blackhole() {
+  const g = id('g'), r = id('r'), c = id('c');
+  return { defs: grad(g, '#2b2466', '#120f2e') + grad(r, '#ffffff', MOON, 0, 0, 1, 0) +
+    `<clipPath id="${c}"><rect x="0" y="512" width="1024" height="600"/></clipPath>`,
+    bg: `url(#${g})`, body: `
+    <g transform="rotate(-14 512 512)">
+      <ellipse cx="512" cy="512" rx="430" ry="150" fill="none" stroke="url(#${r})" stroke-width="110"/>
+      <circle cx="512" cy="512" r="250" fill="#07060f"/>
+      <circle cx="512" cy="512" r="250" fill="none" stroke="#fff" stroke-width="34"/>
+      <g clip-path="url(#${c})"><ellipse cx="512" cy="512" rx="430" ry="150" fill="none" stroke="url(#${r})" stroke-width="110"/></g>
+    </g>` };
+}
+
+// 4 旋涡：一条粗白螺旋把东西卷进中心
+function vortex() {
+  const g = id('g');
+  let d = '';
+  const turns = 1.55, steps = 140;
+  for (let i = 0; i <= steps; i++) {
+    const th = i / steps * turns * 2 * Math.PI;
+    const r = 90 + th * 33;
+    const x = 512 + r * Math.cos(th - Math.PI / 2), y = 512 + r * Math.sin(th - Math.PI / 2);
+    d += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+  }
+  return { defs: grad(g, '#5d7bff', '#3a3fd6'), bg: `url(#${g})`, body: `
+    <path d="${d}" fill="none" stroke="#fff" stroke-width="128" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="512" cy="512" r="62" fill="${MOON}"/>` };
+}
+
+// 5 玻璃丝带 V：两条半透明的粗丝带交叠成 V
+function ribbon() {
+  const a = id('a'), b = id('b');
+  return { defs: `<linearGradient id="${a}" x1="290" y1="270" x2="512" y2="760" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#8a7bff"/><stop offset="1" stop-color="#4d6bff"/></linearGradient>` +
+    `<linearGradient id="${b}" x1="734" y1="270" x2="512" y2="760" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffe27d"/><stop offset="1" stop-color="#ff9f6b"/></linearGradient>`,
+    bg: '#0d0c12', body: `
+    <g style="mix-blend-mode:screen">
+      <line x1="290" y1="270" x2="512" y2="760" stroke="url(#${a})" stroke-width="250" stroke-linecap="round" opacity=".92"/>
+      <line x1="734" y1="270" x2="512" y2="760" stroke="url(#${b})" stroke-width="250" stroke-linecap="round" opacity=".88"/>
+    </g>
+    <path d="${glint(512, 300, 80)}" fill="#fff"/>` };
+}
+
+// 6 小黑洞吉祥物：一个圆滚滚的小家伙，张嘴吸进一颗星
+function mascot() {
+  const g = id('g');
+  return { defs: grad(g, '#7a63ff', '#4c36e0'), bg: `url(#${g})`, body: `
+    <rect x="150" y="250" width="724" height="700" rx="330" fill="#fff"/>
+    <rect x="196" y="296" width="632" height="608" rx="290" fill="#16131f"/>
+    <ellipse cx="410" cy="540" rx="58" ry="78" fill="#fff"/>
+    <ellipse cx="614" cy="540" rx="58" ry="78" fill="#fff"/>
+    <circle cx="512" cy="730" r="60" fill="none" stroke="#fff" stroke-width="32"/>
+    <path d="${glint(790, 190, 88)}" fill="${MOON}"/>` };
+}
+
+const LOGOS = [
+  ['1 黑底 V 漏斗', '纯黑底，一个粗白 V 像漏斗，月光黄的星点正被吸进去。最干脆。', funnel],
+  ['2 白色彗星', '一颗彗星斜着扫过，尾巴就是「扫一下」。彗本来就是扫帚。', comet],
+  ['3 黑洞', '黑色的洞加一圈白到月光黄的吸积环：真空、吸进去、宇宙，全在里面。', blackhole],
+  ['4 旋涡', '一条粗白螺旋卷向中心的月光黄。吸尘器的旋风，也是星系。', vortex],
+  ['5 玻璃丝带 V', '两条半透明丝带交叠成 V，一冷一暖，上面一颗星。最「新」。', ribbon],
+  ['6 小黑洞吉祥物', '一个圆滚滚的小黑洞，眼睛圆圆的，张嘴吸进一颗星。最可爱。', mascot],
+];
+
+function icon(make, size) {
+  const m = make(), clip = id('k');
+  return `<svg width="${size}" height="${size}" viewBox="0 0 1024 1024" class="${size > 150 ? 'big' : ''}" xmlns="http://www.w3.org/2000/svg">
+    <defs>${m.defs || ''}<clipPath id="${clip}"><rect x="0" y="0" width="1024" height="1024" rx="230"/></clipPath></defs>
+    <g clip-path="url(#${clip})"><rect width="1024" height="1024" fill="${m.bg}"/>${m.body}</g>
+  </svg>`;
+}
+
+document.getElementById('big').innerHTML = LOGOS.map(([n, why, make]) =>
+  `<div class="card">${icon(make, 220)}<b>${n}</b><div class="why">${why}</div></div>`).join('');
+document.getElementById('docks').innerHTML = [['night', '夜色'], ['purple', '紫色'], ['light', '浅色']].map(([c, tag]) =>
+  `<div class="dock ${c}"><span class="tag">${tag}</span>${LOGOS.map(([, , make]) =>
+    `<div class="one">${icon(make, 96)}${icon(make, 64)}${icon(make, 32)}</div>`).join('')}</div>`).join('');
+</script>
+</body>
+</html>

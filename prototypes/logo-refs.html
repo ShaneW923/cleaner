@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><title>清理类 App 图标参考</title>
+<style>
+body{margin:0;background:#1c1b18;color:#fffbea;font:13px/1.4 -apple-system,"PingFang SC",sans-serif;padding:32px 40px}
+h1{font-size:20px;margin:0 0 4px} p{color:#aea791;margin:0 0 24px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:22px 16px}
+.c{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.c img{width:80px;height:80px} .c span{color:#aea791;font-size:11px;max-width:120px}
+</style></head><body>
+<h1>Mac App Store 清理类 App 图标</h1><p>来自 App Store 搜索（cleaner / disk / storage / uninstaller…），只作参考，不提交。</p>
+<div class="g" id="g"></div>
+<script>
+fetch('logo-refs.json').then(r=>r.json()).then(rows=>{
+  document.getElementById('g').innerHTML=rows.map(r=>`<div class="c"><img src="${r.icon}" loading="lazy"><span>${r.name}</span></div>`).join('');
+});
+</script></body></html>

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>Vacuum logo 粗略方向</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; background:#090805; color:#fffbea; font:14px/1.5 -apple-system, "PingFang SC", sans-serif; padding:32px 44px 80px; }
+  h1 { font-size:22px; font-weight:600; margin:0 0 4px; }
+  .sub { color:#aea791; margin:0 0 26px; max-width:780px; }
+  h2 { font-size:15px; margin:30px 0 4px; }
+  h2 + p { color:#aea791; font-size:12.5px; margin:0 0 14px; }
+  .row { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:22px; }
+  .c { display:flex; flex-direction:column; align-items:center; gap:8px; text-align:center; }
+  .c svg { width:150px; height:150px; }
+  .c b { font-size:13.5px; } .c span { color:#aea791; font-size:12px; max-width:170px; }
+</style>
+</head>
+<body>
+<h1>Vacuum · 粗略方向</h1>
+<p class="sub">不抠细节，只看「是什么」。分四类，每类三个，一共十二个点子。挑出有感觉的一两个，再往下做。</p>
+<div id="out"></div>
+<script>
+const M = '#ffe27d'; let n = 0; const u = p => p + (++n);
+const glint = (x, y, r, k = r * .16) => `M${x} ${y - r}Q${x + k} ${y - k} ${x + r} ${y}Q${x + k} ${y + k} ${x} ${y + r}Q${x - k} ${y + k} ${x - r} ${y}Q${x - k} ${y - k} ${x} ${y - r}Z`;
+const lg = (id, a, b, x2 = 0, y2 = 1) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+const rg = (id, a, b) => `<radialGradient id="${id}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`;
+
+const GROUPS = [
+  ['一、天体', '直接画宇宙里的东西，「真空」靠场景说。', [
+    ['宇航员头盔', '太空服就是为真空做的。面罩里映着一颗星。', () => { const g = u('g'), v = u('v'); return { defs: lg(g, '#e9e7f2', '#b9b5cc') + lg(v, '#2a2160', '#0b0a1a', 1, 1), bg: `url(#${g})`, body: `
+      <rect x="230" y="250" width="564" height="560" rx="270" fill="#fff"/>
+      <rect x="300" y="350" width="424" height="330" rx="165" fill="url(#${v})"/>
+      <path d="${glint(600, 440, 50)}" fill="${M}"/><circle cx="420" cy="590" r="14" fill="#fff" opacity=".6"/>
+      <rect x="300" y="790" width="424" height="120" rx="40" fill="#fff"/>` }; }],
+    ['黑洞', '一个纯黑的洞，边上一道亮光。最直接的「吸进去」。', () => { const g = u('g'); return { defs: lg(g, '#ff9e6b', '#ffe27d', 1, 1), bg: `url(#${g})`, body: `
+      <circle cx="512" cy="512" r="300" fill="#0b0a10"/>
+      <path d="M260 600 A300 300 0 0 0 764 600" fill="none" stroke="#fff" stroke-width="36" stroke-linecap="round" opacity=".9"/>` }; }],
+    ['被擦亮的月亮', '月牙其实是一笔擦过去的痕迹。', () => ({ bg: '#121026', body: `
+      <circle cx="512" cy="512" r="300" fill="#2a2650"/>
+      <path d="M512 212 A300 300 0 0 1 512 812 A200 300 0 0 0 512 212Z" fill="${M}"/>` })],
+  ]],
+  ['二、吸进去的动作', '画「吸」这个动作本身。', [
+    ['一串星点被吸走', '一排点越来越小，消失在角落。', () => { const g = u('g'); return { defs: lg(g, '#6a5cff', '#3b2fc4'), bg: `url(#${g})`, body:
+      [[260, 300, 110], [470, 470, 80], [630, 610, 56], [745, 715, 36], [820, 785, 20]].map(([x, y, r], i) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${i ? '#fff' : M}"/>`).join('') }; }],
+    ['吸管口', '一个粗粗的弯管口，正对着一颗星。', () => ({ bg: '#0d0c12', body: `
+      <path d="M200 860 L200 560 Q200 330 430 330 L640 330" fill="none" stroke="#fff" stroke-width="170" stroke-linecap="round"/>
+      <rect x="610" y="220" width="140" height="220" rx="40" fill="#fff"/>
+      <path d="${glint(830, 330, 70)}" fill="${M}"/>` })],
+    ['真空压缩袋', '鼓鼓的东西被抽成扁扁一块，上面一个小阀门。', () => { const g = u('g'); return { defs: lg(g, '#7fd0ff', '#3c7dff'), bg: `url(#${g})`, body: `
+      <path d="M220 360 Q512 300 804 360 L804 680 Q512 740 220 680Z" fill="#fff"/>
+      <path d="M300 440 Q512 400 724 440 M300 600 Q512 640 724 600" fill="none" stroke="#3c7dff" stroke-width="22" stroke-linecap="round" opacity=".35"/>
+      <circle cx="512" cy="520" r="62" fill="#3c7dff"/><circle cx="512" cy="520" r="26" fill="#fff"/>` }; }],
+  ]],
+  ['三、字母和符号', '把 V 或「空」变成一个标志。', [
+    ['圆里挖出 V', '一个实心圆，中间挖出 V 字，像一个徽章。', () => ({ bg: '#0d0c12', body: `
+      <circle cx="512" cy="512" r="330" fill="${M}"/>
+      <path d="M350 360 L512 690 L674 360" fill="none" stroke="#0d0c12" stroke-width="120" stroke-linecap="round" stroke-linejoin="round"/>` })],
+    ['空方块', '几乎什么都没有，只在角落留一颗星。「清空」本身就是图标。', () => ({ bg: '#f4f2ec', body: `
+      <rect x="220" y="220" width="584" height="584" rx="150" fill="none" stroke="#1a1814" stroke-width="44" stroke-dasharray="1 0"/>
+      <path d="${glint(700, 330, 70)}" fill="#1a1814"/>` })],
+    ['一个点', '鲜艳的底上只有一个纯黑的圆：真空，什么都没有。', () => ({ bg: '#ff6b4a', body: `<circle cx="512" cy="512" r="200" fill="#0b0a10"/>` })],
+  ]],
+  ['四、角色', '给 App 一个小家伙。', [
+    ['尘团小怪', '一团毛茸茸的灰尘，眨着眼，等着被吸走。', () => { const g = u('g'); let p = ''; for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2, r = i % 2 ? 300 : 260; p += (i ? 'L' : 'M') + (512 + r * Math.cos(a)).toFixed(0) + ' ' + (540 + r * Math.sin(a)).toFixed(0); } return { defs: lg(g, '#b9a6ff', '#7a63ff'), bg: `url(#${g})`, body: `
+      <path d="${p}Z" fill="#2b2440" stroke="#2b2440" stroke-width="40" stroke-linejoin="round"/>
+      <circle cx="440" cy="520" r="44" fill="#fff"/><circle cx="584" cy="520" r="44" fill="#fff"/>
+      <circle cx="450" cy="530" r="20" fill="#2b2440"/><circle cx="594" cy="530" r="20" fill="#2b2440"/>` }; }],
+    ['吸尘小机器人', '圆圆的扫地机器人，顶上一颗星当指示灯。', () => ({ bg: '#0d0c12', body: `
+      <circle cx="512" cy="540" r="320" fill="#fff"/>
+      <circle cx="512" cy="540" r="230" fill="none" stroke="#e1ddd2" stroke-width="18"/>
+      <rect x="380" y="500" width="264" height="80" rx="40" fill="#0d0c12"/>
+      <circle cx="450" cy="540" r="18" fill="${M}"/><circle cx="574" cy="540" r="18" fill="${M}"/>
+      <path d="${glint(512, 330, 54)}" fill="${M}"/>` })],
+    ['小黑洞', '圆滚滚的黑洞宝宝，张嘴吸星星。', () => { const g = u('g'); return { defs: lg(g, '#7a63ff', '#4c36e0'), bg: `url(#${g})`, body: `
+      <circle cx="512" cy="560" r="320" fill="#fff"/><circle cx="512" cy="560" r="280" fill="#16131f"/>
+      <ellipse cx="420" cy="520" rx="44" ry="60" fill="#fff"/><ellipse cx="604" cy="520" rx="44" ry="60" fill="#fff"/>
+      <circle cx="512" cy="680" r="44" fill="none" stroke="#fff" stroke-width="26"/>
+      <path d="${glint(820, 200, 76)}" fill="${M}"/>` }; }],
+  ]],
+];
+
+const icon = f => { const m = f(), k = u('k'); return `<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg"><defs>${m.defs || ''}<clipPath id="${k}"><rect width="1024" height="1024" rx="230"/></clipPath></defs><g clip-path="url(#${k})"><rect width="1024" height="1024" fill="${m.bg}"/>${m.body}</g></svg>`; };
+document.getElementById('out').innerHTML = GROUPS.map(([t, d, items]) => `<h2>${t}</h2><p>${d}</p><div class="row">${items.map(([name, why, f]) => `<div class="c">${icon(f)}<b>${name}</b><span>${why}</span></div>`).join('')}</div>`).join('');
+</script>
+</body>
+</html>

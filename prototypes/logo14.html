@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>Vacuum logo 草图 14</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; background:#dcdbe2; color:#1b1a20; font:14px/1.6 -apple-system, "PingFang SC", sans-serif; padding:36px 48px 90px; }
+  body.dark { background:#0b0a0e; color:#f3f1ea; }
+  h1 { font-size:22px; font-weight:600; margin:0 0 6px; }
+  .sub { opacity:.72; margin:0 0 8px; max-width:860px; }
+  .bgs { margin:0 0 26px; font-size:12.5px; } .bgs button { font:inherit; padding:3px 10px; border-radius:8px; border:1px solid currentColor; background:none; color:inherit; cursor:pointer; opacity:.7; }
+  .row { display:grid; grid-template-columns:repeat(3, minmax(240px, 300px)); gap:40px 32px; }
+  .c { display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center; }
+  .c svg.big { width:230px; height:230px; filter:drop-shadow(0 16px 26px rgb(0 0 0 / .3)); }
+  .c .small { display:flex; gap:12px; align-items:flex-end; }
+  .c b { font-size:14px; } .c span { opacity:.7; font-size:12.5px; max-width:260px; }
+</style>
+</head>
+<body>
+<h1>Vacuum · 草图 14：重新构造</h1>
+<p class="sub">这次从结构上重做，不再在旧图上修补：① 石头不再用「多边形 + 波浪」，改成一个斜切的超椭圆（介于圆和方之间、曲率连续的形），四边圆得不一样、整体斜一点，所以不规则但每一根线都是顺的；② 尾巴有一条弯曲的中线，宽度沿着中线由细到粗平滑变化，所以两条边天然是弧线，没有直的一段；③ 开口处单独做大圆角，星星和尾巴的细颈保持清楚；④ 星星约占石头宽度四分之一，四尖微圆，轻微倾斜。</p>
+<div class="bgs">页面底色 <button onclick="document.body.classList.toggle('dark')">浅 / 深</button></div>
+<div class="row" id="out"></div>
+<script>
+let n = 0; const u = p => p + (++n); const f1 = v => (+v).toFixed(1);
+const rad = d => d * Math.PI / 180;
+const lg = (id, stops, x1, y1, x2, y2) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</linearGradient>`;
+const rg = (id, stops, cx, cy, r) => `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${cx}" cy="${cy}" r="${r}">${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</radialGradient>`;
+const pathOf = pts => 'M' + pts.map(p => p.map(f1).join(' ')).join('L') + 'Z';
+
+// ── The stone: a superellipse (between circle and square, curvature always continuous),
+// each half its own size, sheared so the top and bottom run uphill, then turned a touch.
+function stone({ cx = 512, cy = 520, l = 282, r = 270, t = 262, b = 278, n = 3.3, shear = -.16, rot = -3 } = {}) {
+  const pts = [];
+  for (let i = 0; i < 360; i++) {
+    const a = i / 360 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+    let x = (c >= 0 ? r : l) * Math.sign(c) * Math.abs(c) ** (2 / n);
+    let y = (s >= 0 ? b : t) * Math.sign(s) * Math.abs(s) ** (2 / n);
+    y += shear * x;
+    const R = rad(rot);
+    pts.push([cx + x * Math.cos(R) - y * Math.sin(R), cy + x * Math.sin(R) + y * Math.cos(R)]);
+  }
+  return pathOf(pts);
+}
+
+// ── The star: four arms, sides gently concave, turned a few degrees.
+// The tips get rounded by a round-joined stroke of width `round` where it is cut.
+function star(cx, cy, r, rot = 8, k = .46) {
+  const q = r * k, D = i => [Math.cos(rad(rot + i * 90 - 90)), Math.sin(rad(rot + i * 90 - 90))];
+  const P = (i, s, j, t) => [cx + D(i)[0] * s + D(j)[0] * t, cy + D(i)[1] * s + D(j)[1] * t].map(f1).join(' ');
+  let d = `M${P(0, r, 1, 0)}`;
+  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; d += `C${P(i, q, j, q * .28)} ${P(j, q, i, q * .28)} ${P(j, r, i, 0)}`; }
+  return d + 'Z';
+}
+const tipOf = (cx, cy, r, rot, i) => [cx + Math.cos(rad(rot + i * 90 - 90)) * r, cy + Math.sin(rad(rot + i * 90 - 90)) * r];
+
+// ── The tail: a curved centre line (quadratic) from the star's tip out past the edge.
+// Its half-width grows smoothly from hair-thin to wide (ease-in), so both sides are arcs.
+function tail(A, C, E, w0, w1, from = 0, to = 1, ease = 2.3) {
+  const L = [], R = [], N = 80;
+  for (let i = 0; i <= N; i++) {
+    const t = from + (to - from) * i / N, mt = 1 - t;
+    const p = [mt * mt * A[0] + 2 * mt * t * C[0] + t * t * E[0], mt * mt * A[1] + 2 * mt * t * C[1] + t * t * E[1]];
+    const dv = [2 * mt * (C[0] - A[0]) + 2 * t * (E[0] - C[0]), 2 * mt * (C[1] - A[1]) + 2 * t * (E[1] - C[1])], m = Math.hypot(...dv);
+    const nv = [-dv[1] / m, dv[0] / m], w = w0 + (w1 - w0) * t ** ease;
+    L.push([p[0] + nv[0] * w, p[1] + nv[1] * w]); R.push([p[0] - nv[0] * w, p[1] - nv[1] * w]);
+  }
+  return pathOf([...L, ...R.reverse()]);
+}
+
+// ── Materials (adjacent hues only, one direction, a soft highlight top-left)
+const MAT = {
+  moon: defs => { const g = u('g'), h = u('h'), w = u('w'); defs.push(
+      lg(g, [[0, '#fff6d4'], [.45, '#ffe27d'], [1, '#f0b552']], 270, 250, 780, 800),
+      rg(h, [[0, '#fff', .55], [1, '#fff', 0]], 330, 300, 330),
+      rg(w, [[0, '#f29a5c', .35], [1, '#f29a5c', 0]], 760, 780, 300));
+    return `<rect width="1024" height="1024" fill="url(#${g})"/><rect width="1024" height="1024" fill="url(#${w})"/><rect width="1024" height="1024" fill="url(#${h})"/>`; },
+  pearl: defs => { const g = u('g'), a = u('a'), b = u('b'), c = u('c'); defs.push(
+      lg(g, [[0, '#ffffff'], [1, '#e6e3ee']], 280, 250, 760, 800),
+      rg(a, [[0, '#fff0b4', .9], [1, '#fff0b4', 0]], 320, 330, 260),
+      rg(b, [[0, '#cfe2ff', .9], [1, '#cfe2ff', 0]], 790, 440, 260),
+      rg(c, [[0, '#e6d3ff', .9], [1, '#e6d3ff', 0]], 430, 800, 280));
+    return `<rect width="1024" height="1024" fill="url(#${g})"/><rect width="1024" height="1024" fill="url(#${a})"/><rect width="1024" height="1024" fill="url(#${b})"/><rect width="1024" height="1024" fill="url(#${c})"/>`; },
+  dusk: defs => { const g = u('g'), h = u('h'); defs.push(
+      lg(g, [[0, '#ffe9a6'], [.5, '#e7c3e6'], [1, '#9b90ee']], 760, 250, 300, 800),
+      rg(h, [[0, '#fff', .45], [1, '#fff', 0]], 640, 300, 300));
+    return `<rect width="1024" height="1024" fill="url(#${g})"/><rect width="1024" height="1024" fill="url(#${h})"/>`; },
+};
+
+// ── Assemble: stone minus tail gets big soft fillets (blur + threshold); the star and the thin
+// first half of the tail are cut afterwards, sharp, so they keep their drawing.
+function design({ mat = 'moon', st = {}, S, r = 70, rot = 8, tipIndex = 2, C, E, w1 = 120, soft = 16 }) {
+  return () => {
+    const defs = [], m = u('m'), goo = u('goo');
+    const A = tipOf(S[0], S[1], r * .72, rot, tipIndex), w0 = r * .07;
+    const full = C ? tail(A, C, E, w0, w1) : '';
+    const neck = C ? tail(A, C, E, w0, w1, 0, .55) : '';
+    defs.push(`<filter id="${goo}" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="${soft}"/><feColorMatrix values="24 0 0 0 -11.5  0 24 0 0 -11.5  0 0 24 0 -11.5  0 0 0 1 0"/></filter>`,
+      `<mask id="${m}"><rect width="1024" height="1024" fill="#000"/>` +
+      `<g filter="url(#${goo})"><rect width="1024" height="1024" fill="#000"/><path d="${stone(st)}" fill="#fff"/>${full ? `<path d="${full}" fill="#000"/>` : ''}</g>` +
+      `<path d="${star(S[0], S[1], r, rot)}" fill="#000" stroke="#000" stroke-width="${r * .14}" stroke-linejoin="round"/>${neck ? `<path d="${neck}" fill="#000"/>` : ''}</mask>`);
+    const fill = MAT[mat](defs);
+    return { defs: defs.join(''), body: `<rect width="1024" height="1024" fill="#000"/><g mask="url(#${m})">${fill}</g>` };
+  };
+}
+
+// Tail from the bottom tip, sweeping to the lower right like a comet
+const COMET = { S: [470, 500], r: 70, rot: 8, tipIndex: 2, C: [490, 690], E: [760, 900], w1: 118 };
+// Tail from the lower-right, straight-ish along the diagonal, star nearer the middle
+const DIAG = { S: [480, 500], r: 70, rot: 45 - 90 + 90, tipIndex: 1, C: [620, 640], E: [860, 860], w1: 120 };
+// Like the reference: out to the lower left
+const LEFT = { S: [560, 500], r: 70, rot: 8, tipIndex: 2, C: [540, 700], E: [250, 900], w1: 118 };
+
+const ITEMS = [
+  ['1 彗尾 · 月光', '星的下角拖出一条弯弯的尾巴，扫向右下角开口——像一颗彗星。「扫」和「宇宙」都在里面。', design({ ...COMET, mat: 'moon' })],
+  ['2 彗尾 · 珍珠白', '同一个形，照参考的珍珠白材质。', design({ ...COMET, mat: 'pearl' })],
+  ['3 彗尾 · 夜紫到月光', '同一个形，从夜紫渐到月光，和缓存页的夜色呼应。', design({ ...COMET, mat: 'dusk' })],
+  ['4 斜尾 · 月光', '星转成 X 向，尾巴沿对角线出去，更利落。', design({ ...DIAG, mat: 'moon' })],
+  ['5 左下尾 · 月光', '照参考的方向，尾巴弯向左下。', design({ ...LEFT, mat: 'moon' })],
+  ['6 只挖星 · 月光', '没有尾巴，只在偏右下的位置挖一颗星。最安静的对照。', design({ S: [560, 590], r: 74, rot: 8, mat: 'moon' })],
+];
+
+const icon = (f, size, cls = '') => { const m = f(), k = u('k'); return `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg"><defs>${m.defs}<clipPath id="${k}"><rect width="1024" height="1024" rx="230"/></clipPath></defs><g clip-path="url(#${k})">${m.body}<rect x="1.5" y="1.5" width="1021" height="1021" rx="229" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="3"/></g></svg>`; };
+document.getElementById('out').innerHTML = ITEMS.map(([name, why, f]) =>
+  `<div class="c">${icon(f, 230, 'big')}<div class="small">${icon(f, 64)}${icon(f, 32)}</div><b>${name}</b><span>${why}</span></div>`).join('');
+</script>
+</body>
+</html>

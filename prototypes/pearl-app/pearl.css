@@ -1,0 +1,17 @@
+/* 珍珠 · 暖夜: the icon's pearl replaces moonlight yellow; the warm night stays */
+:root {
+  --accent: #f5ede8;
+  --accent-ink: #1f1b26;
+  --pearl: linear-gradient(135deg, #fffcf1 0%, #fbf1d6 28%, #f4e2ea 64%, #e7e4f5 100%);
+  --stone-1: #f4ebe6;
+  --stone-2: #857d84;
+  --stone-3: #38333a;
+  --star-cool: #b6aebb;
+  --hollow: rgb(244 226 234 / .07);
+}
+.modes button.on, .primary:not(:disabled), .big-scan { background: var(--pearl); }
+/* Each 推荐清理 stone takes its own spot on the pearl: warm white through blush to lavender */
+.stone.recommend:not(.selected) path.body { fill: color-mix(in srgb, #e6dff2 var(--tone), #fff8ec); }
+.stone.selected text { fill: #f6ecf2; }
+.stone .stars { fill: #f3e9f1; }
+.stone.selected .stars { fill: var(--accent); }

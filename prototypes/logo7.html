@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>Vacuum logo 草图 7</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; background:#e9e8ee; color:#1b1a20; font:14px/1.5 -apple-system, "PingFang SC", sans-serif; padding:32px 44px 80px; }
+  body.dark { background:#090805; color:#fffbea; }
+  h1 { font-size:22px; font-weight:600; margin:0 0 4px; }
+  .sub { opacity:.65; margin:0 0 8px; max-width:820px; }
+  .bgs { margin:0 0 20px; font-size:12.5px; } .bgs button { font:inherit; padding:3px 10px; border-radius:8px; border:1px solid currentColor; background:none; color:inherit; cursor:pointer; opacity:.7; }
+  h2 { font-size:15px; margin:30px 0 4px; }
+  h2 + p { opacity:.65; font-size:12.5px; margin:0 0 14px; }
+  .row { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:24px; }
+  .c { display:flex; flex-direction:column; align-items:center; gap:8px; text-align:center; }
+  .c svg.big { width:170px; height:170px; filter:drop-shadow(0 12px 18px rgb(0 0 0 / .22)); }
+  .c .small { display:flex; gap:8px; align-items:flex-end; }
+  .c b { font-size:13.5px; } .c span { opacity:.65; font-size:12px; max-width:190px; }
+</style>
+</head>
+<body class="dark">
+<h1>Vacuum · 草图 7</h1>
+<p class="sub">保留你选的三个；其余按你的意见发散：最多两层（方块 + 一个形状），星星要么不画，要么像你给的两张那样从形状里挖出来。</p>
+<div class="bgs">页面底色 <button onclick="document.body.classList.toggle('dark')">浅 / 深</button></div>
+<div id="out"></div>
+<script>
+const M = '#ffe27d'; let n = 0; const u = p => p + (++n);
+const f1 = v => v.toFixed(1);
+const lg = (id, stops, x2 = 0, y2 = 1, x1 = 0, y1 = 0) => `<linearGradient id="${id}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${stops.map((c, i) => `<stop offset="${i / (stops.length - 1)}" stop-color="${c}"/>`).join('')}</linearGradient>`;
+// fat, soft four-point star
+const star = (x, y, r, k = .42) => { const q = r * k * .5; return `M${x} ${y - r}Q${x + q} ${y - q} ${x + r} ${y}Q${x + q} ${y + q} ${x} ${y + r}Q${x - q} ${y + q} ${x - r} ${y}Q${x - q} ${y - q} ${x} ${y - r}Z`; };
+
+// closed smooth curve through points
+function smooth(pts) {
+  const N = pts.length, P = i => pts[(i + N) % N];
+  let d = `M${f1(P(0)[0])} ${f1(P(0)[1])}`;
+  for (let i = 0; i < N; i++) {
+    const p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2);
+    d += `C${f1(p1[0] + (p2[0] - p0[0]) / 6)} ${f1(p1[1] + (p2[1] - p0[1]) / 6)} ${f1(p2[0] - (p3[0] - p1[0]) / 6)} ${f1(p2[1] - (p3[1] - p1[1]) / 6)} ${f1(p2[0])} ${f1(p2[1])}`;
+  }
+  return d + 'Z';
+}
+const pebble = (cx, cy, s, R = [1, 1.08, 1.02, .93, 1.04, .98, .9, .97], rot = -8) => smooth(R.map((r, i) => {
+  const a = i / R.length * Math.PI * 2 + rot * Math.PI / 180; return [cx + Math.cos(a) * r * s * 1.1, cy + Math.sin(a) * r * s * .92];
+}));
+const scallop = (cx, cy, R, amp, waves) => { let d = ''; for (let i = 0; i <= 240; i++) { const a = i / 240 * Math.PI * 2, r = R + amp * Math.cos(a * waves); d += (i ? 'L' : 'M') + f1(cx + r * Math.cos(a)) + ' ' + f1(cy + r * Math.sin(a)); } return d + 'Z'; };
+
+// The chunky, slightly wonky V, like the hand-drawn R in the reference
+const V = 'M236 286C226 236 276 206 330 212L426 224C470 230 492 262 500 304L538 498L600 298C612 256 652 232 700 238L782 248C836 256 858 302 840 350L664 772C644 820 602 846 550 846L488 846C436 846 398 818 384 772C340 640 270 440 236 286Z';
+const eyes = (pts, fill, rx = 30, ry = 46) => pts.map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${fill}" transform="rotate(-8 ${x} ${y})"/><circle cx="${x - rx * .45}" cy="${y - ry * .35}" r="${rx * .38}" fill="#fff"/>`).join('');
+
+// Iridescent fill: a few soft colour clouds clipped to a shape
+function iri(clipD, palette) {
+  const c = u('c'), b = u('b');
+  const spots = [[300, 330, 300], [720, 300, 280], [330, 740, 300], [740, 720, 300], [520, 520, 220]];
+  return { defs: `<clipPath id="${c}"><path d="${clipD}"/></clipPath><filter id="${b}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="80"/></filter>`,
+    body: `<g clip-path="url(#${c})"><rect width="1024" height="1024" fill="${palette[0]}"/><g filter="url(#${b})">${spots.map(([x, y, r], i) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${palette[(i + 1) % palette.length]}"/>`).join('')}</g></g>` };
+}
+const COOL = ['#6f5cff', '#8f7bff', '#3f6dff', '#4fd1c5', '#e6c9ff', '#5a4bea'];
+const MOON = ['#ffd98a', '#ffe9a8', '#ffb38a', '#d9b8ff', '#9fb5ff', '#ffe27d'];
+
+const deboss = (id, col) => `<filter id="${id}" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur in="SourceAlpha" stdDeviation="10"/><feOffset dx="0" dy="10"/><feComposite in2="SourceAlpha" operator="arithmetic" k2="-1" k3="1" result="in"/><feFlood flood-color="${col}" flood-opacity=".45"/><feComposite in2="in" operator="in"/><feComposite in2="SourceGraphic" operator="over"/></filter>`;
+
+// Pieces cut out by a star: a fat star in the middle, plus a curved gap running out from each tip
+function starCut(cx, cy, sr, rim, gap, twist = 32) {
+  let s = `<path d="${star(cx, cy, sr, .32)}" fill="#000" stroke="#000" stroke-width="${gap * .6}" stroke-linejoin="round"/>`;
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2 - Math.PI / 2, b = a + twist * Math.PI / 180, m = a + twist * .35 * Math.PI / 180;
+    const x0 = cx + Math.cos(a) * sr * .8, y0 = cy + Math.sin(a) * sr * .8;
+    const xm = cx + Math.cos(m) * (sr + rim) * .55, ym = cy + Math.sin(m) * (sr + rim) * .55;
+    const x1 = cx + Math.cos(b) * rim * 1.4, y1 = cy + Math.sin(b) * rim * 1.4;
+    s += `<path d="M${f1(x0)} ${f1(y0)}Q${f1(xm)} ${f1(ym)} ${f1(x1)} ${f1(y1)}" fill="none" stroke="#000" stroke-width="${gap}" stroke-linecap="round"/>`;
+  }
+  return s;
+}
+// four petals, one colour ramp each, cut apart by starCut
+function petals(shapeD, cols, cut) {
+  const m = u('m'), c = u('c');
+  const g = cols.map((pair, i) => { const id = u('p'); return { id, d: lg(id, pair, 1, 1) }; });
+  const wedge = i => { const a0 = i * 90 - 90 + 8, a1 = a0 + 90, R = 900, r = a => [512 + Math.cos(a * Math.PI / 180) * R, 512 + Math.sin(a * Math.PI / 180) * R]; const [x0, y0] = r(a0), [x1, y1] = r(a1); return `M512 512L${f1(x0)} ${f1(y0)}L${f1(x1)} ${f1(y1)}Z`; };
+  return { defs: g.map(x => x.d).join('') + `<clipPath id="${c}"><path d="${shapeD}"/></clipPath><mask id="${m}"><rect width="1024" height="1024" fill="#fff"/>${cut}</mask>`,
+    body: `<g clip-path="url(#${c})" mask="url(#${m})">${g.map((x, i) => `<path d="${wedge(i)}" fill="url(#${x.id})"/>`).join('')}</g>` };
+}
+const withMask = (I, cut) => { const m = u('m'); return { defs: I.defs + `<mask id="${m}"><rect width="1024" height="1024" fill="#fff"/>${cut}</mask>`, body: `<g mask="url(#${m})">${I.body}</g>` }; };
+const NIGHT = () => { const g = u('g'); return { id: g, d: lg(g, ['#2b2466', '#0e0b28']) }; };
+const PETAL_MOON = [[M, '#f3a95c'], ['#fff6dd', '#e7ddff'], ['#d9c3ff', '#9f86f0'], ['#ffffff', '#d8d4e6']];
+
+const GROUPS = [
+  ['你选的（保留）', '这三个不动。', [
+    ['V 小角色 E · 月光版', '深夜底，月光黄胖 V，两只眼睛。', () => { const g = u('g'); return { defs: lg(g, ['#2b2466', '#0e0b28']), bg: `url(#${g})`, body: `
+      <g transform="rotate(-6 512 512)"><path d="${V}" fill="${M}"/>${eyes([[338, 330], [418, 318]], '#1b1640')}</g>` }; }],
+    ['V 小角色 F · 立体压印', '蓝色方块有厚度，V 像压进去的。', () => { const g = u('g'), w = u('w'), s = u('s'); return {
+      defs: lg(g, ['#4f86ff', '#2b37ee', '#2226d8'], 1, 1) + lg(w, ['#ffffff', '#dfe4ff']) + deboss(s, '#1d2a9a'),
+      bg: `url(#${g})`, body: `<g transform="rotate(-6 512 512)"><path d="${V}" fill="url(#${w})" filter="url(#${s})"/>${eyes([[338, 330], [418, 318]], '#5b74ff')}</g>` }; }],
+    ['炫彩石头 A', '黑底炫彩石头，胖星星脸。（你觉得层次有点多，下面有两层的版本）', () => { const p = pebble(512, 520, 330), I = iri(p, COOL); return { defs: I.defs, bg: '#141318', body: I.body + `
+      <path d="${star(512, 520, 220)}" fill="#f2f0f7" stroke="#f2f0f7" stroke-width="40" stroke-linejoin="round"/>
+      <rect x="466" y="470" width="32" height="88" rx="16" fill="#2a2550"/><rect x="526" y="470" width="32" height="88" rx="16" fill="#2a2550"/>` }; }],
+  ]],
+  ['一、只要两层：星星是挖出来的', '照你给的两张：方块 + 一个形状，星星不再单独画一层，而是从形状里挖出来（负形）。', [
+    ['A 四瓣月', '一个圆被星星和四道弧缝切成四瓣，月光金、奶白、淡紫、白。', () => { const P = petals('M512 172A340 340 0 1 1 511.9 172Z', PETAL_MOON, starCut(512, 512, 165, 340, 30, 26)); return { defs: P.defs, bg: '#0c0b10', body: P.body }; }],
+    ['B 四瓣石头', '同样切法，外形换成 App 里的石头。', () => { const P = petals(pebble(512, 520, 330), PETAL_MOON, starCut(512, 520, 165, 360, 30, 22)); return { defs: P.defs, bg: '#0c0b10', body: P.body }; }],
+    ['C 炫彩石头挖星', '炫彩石头正中挖一颗星，透出黑底：一个洞，就是真空。', () => { const I = withMask(iri(pebble(512, 520, 330), COOL), `<path d="${star(512, 520, 190, .3)}" fill="#000" stroke="#000" stroke-width="30" stroke-linejoin="round"/>`); return { defs: I.defs, bg: '#0c0b10', body: I.body }; }],
+    ['D 开口环', '一个有两道缺口的环，中间一颗白星。环内侧带一点淡紫。', () => { const r = u('r'), ring = 'M512 172A340 340 0 1 1 511.9 172ZM512 352A160 160 0 1 0 512.1 352Z', k = u('m'); return {
+      defs: `<radialGradient id="${r}" cx="512" cy="512" r="340" gradientUnits="userSpaceOnUse"><stop offset=".45" stop-color="#b9a8ff"/><stop offset=".75" stop-color="#ffffff"/></radialGradient><mask id="${k}"><rect width="1024" height="1024" fill="#fff"/><rect x="488" y="120" width="48" height="260" fill="#000" transform="rotate(40 512 512)"/><rect x="488" y="644" width="48" height="260" fill="#000" transform="rotate(40 512 512)"/></mask>`,
+      bg: '#0c0b10', body: `<path d="${ring}" fill="url(#${r})" fill-rule="evenodd" mask="url(#${k})"/><path d="${star(512, 512, 120, .3)}" fill="#fff" stroke="#fff" stroke-width="24" stroke-linejoin="round"/>` }; }],
+  ]],
+  ['二、只要两层：石头 / 星星本身', '不加星星，形状本身就是主角。', [
+    ['E 石头脸', '炫彩石头上挖出两只眼睛，就是一张脸。', () => { const I = withMask(iri(pebble(512, 520, 330), COOL), `<rect x="436" y="430" width="44" height="120" rx="22" fill="#000"/><rect x="544" y="430" width="44" height="120" rx="22" fill="#000"/>`); return { defs: I.defs, bg: '#0c0b10', body: I.body }; }],
+    ['F 月光石头脸', '同样的脸，炫彩换成月光暖色。', () => { const I = withMask(iri(pebble(512, 520, 330), MOON), `<rect x="436" y="430" width="44" height="120" rx="22" fill="#000"/><rect x="544" y="430" width="44" height="120" rx="22" fill="#000"/>`); return { defs: I.defs, bg: '#0c0b10', body: I.body }; }],
+    ['G 炫彩星', '整个形状就是一颗胖胖的星，有一点石头那种不规则。', () => { const d = smooth([[520, 150], [628, 402], [880, 500], [636, 616], [504, 884], [392, 628], [150, 520], [396, 404]]), I = iri(d, COOL); return { defs: I.defs, bg: '#0c0b10', body: I.body }; }],
+  ]],
+  ['三、V 再发散', '从你喜欢的 E、F 往外走，也保持两层。', [
+    ['H 炫彩 V', '黑底，胖 V 里面是月光炫彩，没有眼睛，更像品牌标志。', () => { const I = iri(V, MOON); return { defs: I.defs, bg: '#0c0b10', body: `<g transform="rotate(-6 512 512)">${I.body}</g>` }; }],
+    ['I V 挖星', '月光 V 上挖出一颗星代替眼睛。', () => { const N = NIGHT(), k = u('m'); return { defs: N.d + `<mask id="${k}"><rect width="1024" height="1024" fill="#fff"/><path d="${star(380, 340, 86, .3)}" fill="#000" stroke="#000" stroke-width="16" stroke-linejoin="round"/></mask>`, bg: `url(#${N.id})`, body: `
+      <g transform="rotate(-6 512 512)"><path d="${V}" fill="${M}" mask="url(#${k})"/></g>` }; }],
+    ['J 月光立体', 'F 的压印做法，换成深夜底和月光黄。', () => { const g = u('g'), w = u('w'), s = u('s'); return {
+      defs: lg(g, ['#3a3290', '#1a1550', '#0f0c30'], 1, 1) + lg(w, ['#fff2b8', M, '#f6c65a'], 1, 1) + deboss(s, '#6b4a00'),
+      bg: `url(#${g})`, body: `<g transform="rotate(-6 512 512)"><path d="${V}" fill="url(#${w})" filter="url(#${s})"/>${eyes([[338, 330], [418, 318]], '#2b2466')}</g>` }; }],
+    ['K 炫彩底白 V', '方块本身是炫彩，上面一个白色胖 V，眼睛就是底色。', () => { const I = iri('M0 0H1024V1024H0Z', MOON); return { defs: I.defs, bg: '#fff', body: I.body + `
+      <g transform="rotate(-6 512 512)"><path d="${V}" fill="#fff"/>${eyes([[338, 330], [418, 318]], '#e0a86a')}</g>` }; }],
+  ]],
+];
+const icon = (f, size, cls = '') => { const m = f(), k = u('k'); return `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg"><defs>${m.defs || ''}<clipPath id="${k}"><rect width="1024" height="1024" rx="230"/></clipPath></defs><g clip-path="url(#${k})"><rect width="1024" height="1024" fill="${m.bg}"/>${m.body}</g></svg>`; };
+document.getElementById('out').innerHTML = GROUPS.map(([t, d, items]) => `<h2>${t}</h2><p>${d}</p><div class="row">${items.map(([name, why, f]) =>
+  `<div class="c">${icon(f, 170, 'big')}<div class="small">${icon(f, 64)}${icon(f, 32)}</div><b>${name}</b><span>${why}</span></div>`).join('')}</div>`).join('');
+</script>
+</body>
+</html>

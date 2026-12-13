@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>玻璃与太空</title>
+<style>
+/* Light, translucent, blurred gradients. Reading comes first: every piece always
+   shows its name and size; hovering explains it; clicking selects it. */
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; }
+body { margin: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); font: 13px/1.5 -apple-system, "SF Pro Text", "PingFang SC", system-ui, sans-serif; color: #0c2b1e; background: #fff; user-select: none; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+button:focus-visible { outline: 2px solid #0b7f4e; outline-offset: 2px; }
+[hidden] { display: none !important; }
+.bar { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 16px; }
+.bar button { padding: 5px 12px; border-radius: 99px; color: #567064; }
+.bar button.on { background: #e2f5e8; color: #0b6b43; font-weight: 600; }
+.bar #faces { margin-left: auto; }
+#all { overflow-y: auto; padding: 14px 22px 30px; display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 26px 20px; align-content: start; }
+#all button { text-align: left; padding: 0; }
+#all svg { display: block; width: 100%; border-radius: 18px; background: var(--bg); transition: transform .7s var(--spring); pointer-events: none; }
+#all button:hover svg { transform: scale(1.02); }
+#all b { display: block; font-size: 15px; margin-top: 10px; }
+#all span { color: #567064; }
+
+#stage { position: relative; overflow: hidden; background: var(--bg); color: var(--ink); }
+#stage > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#stage > svg text, #all svg text { font-family: var(--face); font-weight: 300; }
+#card, #tip { background: var(--glass); border: 1px solid var(--rim); backdrop-filter: blur(26px) saturate(1.5); color: var(--ink); }
+#card { background-image: var(--sheen, linear-gradient(155deg, #ffffff24, #ffffff08 45%, #ffffff12)); box-shadow: inset 0 1px 0 #ffffff2e; position: absolute; z-index: 1; left: 16px; top: 16px; width: 270px; padding: 18px; border-radius: 24px; }
+.num { font-size: 44px; font-weight: 200; line-height: 1; letter-spacing: -.03em; }
+.num small { font-size: 17px; margin-left: 4px; letter-spacing: 0; }
+#cap { opacity: .75; margin: 5px 0 10px; }
+.lv { display: flex; align-items: center; gap: 9px; width: calc(100% + 14px); padding: 4px 7px; margin: 0 -7px; border-radius: 9px; }
+.lv:hover { background: var(--rim); }
+.lv i { width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent); }
+.lv span { margin-left: auto; opacity: .75; }
+#clean { width: 100%; margin-top: 10px; padding: 9px; border-radius: 99px; background: var(--go); color: var(--go-ink); font-weight: 600; }
+#clean:disabled { opacity: .4; cursor: default; }
+#tip { background: var(--tip, var(--glass)); position: absolute; z-index: 2; width: 230px; padding: 12px 14px; border-radius: 16px; pointer-events: none; }
+#tip b { font-size: 14px; } #tip p { margin: 3px 0 0; opacity: .8; font-size: 12px; }
+
+.hit { fill: transparent; cursor: pointer; } .hit.locked { cursor: default; }
+.body { pointer-events: none; transform-origin: var(--o); transition: transform .75s var(--spring); }
+.body.hot { transform: var(--t); }
+.body.near { transform: var(--p); }
+/* selected: dark stones light up; pale ones turn clear, as if already emptied */
+.rock, .body text { transition: fill .25s, fill-opacity .25s, stroke .25s; }
+.rocks .ok { --pick: #c9f58b; }
+.ok.sel .rock, .recommend.sel .rock { fill: #7dffa0; fill-opacity: .1; stroke: #c9f58b; stroke-opacity: 1; stroke-width: 1.3; }
+.rocks .ok.sel text, .rocks .recommend.sel text { fill: #dcfab0; }
+.rocks .recommend.sel { --pick: #c9f58b; }
+.rocks .recommend.sel .tick path { stroke: #0b7f4e !important; }
+.tick { opacity: 0; } .sel .tick { opacity: 1; }
+.tick circle { fill: #fff; } .tick path { fill: none; stroke: #0b7f4e; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+@media (prefers-reduced-motion: reduce) { .body, #all svg { transition: none; } }
+</style>
+</head>
+<body>
+<nav class="bar" id="bar"></nav>
+<section id="all"></section>
+<main id="stage" hidden>
+  <div id="card"><div class="num" id="num"></div><div id="cap"></div><div id="levels"></div><button id="clean"></button></div>
+  <div id="tip" hidden></div>
+</main>
+<script src="data.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const fmt = (b) => (b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.round(b / 1e6) + ' MB');
+const sum = (a) => a.reduce((s, d) => s + d.bytes, 0), weight = (a) => a.reduce((s, d) => s + d.w, 0);
+const lerp = (a, b, t) => a + (b - a) * t, ease = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+const LEVEL = { recommend: '推荐清理', ok: '可以清理', keep: '不建议' };
+const COST = { recommend: '删了没有影响，空间马上释放。', ok: '不会丢数据，但可能要重新下载或变慢。会移到废纸篓。', keep: 'macOS 会自己管理，不用清。' };
+const TYPE = { installer: '安装包', download: '下载缓存', build: '编译缓存', log: '日志', web: '网页缓存', chat: '聊天缓存', runtime: '运行环境', image: '图片缓存' };
+const FREE = 143e9; // sample; the app has the real figure
+document.documentElement.style.setProperty('--spring', `linear(${Array.from({ length: 41 }, (_, i) => (i === 40 ? 1 : (1 - Math.exp(-6 * i / 40) * Math.cos(15 * i / 40)).toFixed(3))).join(',')})`);
+
+// ---------- data ----------
+const SAMPLE = [['npm', 3.7e9, 'download', 'recommend'], ['ChatGPT', 2.4e9, 'installer', 'recommend'], ['Google Chrome', 2.2e9, 'web', 'ok'], ['Arc', 1.7e9, 'web', 'ok'],
+  ['Lark', 1.4e9, 'chat', 'ok'], ['openclaw', 8.3e8, 'log', 'recommend'], ['uv', 4.8e8, 'download', 'recommend'], ['GeoServices', 3e8, 'system', 'keep']].map(([name, bytes, type, level]) => ({ name, bytes, type, level }));
+function load() {
+  const all = (window.PROTO_DATA || SAMPLE).filter((d) => d.bytes > 0).sort((a, b) => b.bytes - a.bytes);
+  const top = all.filter((d) => d.level !== 'keep').slice(0, 11), out = top.map((d) => ({ ...d, sub: TYPE[d.type] || '' }));
+  for (const level of Object.keys(LEVEL)) {
+    const part = all.filter((d) => d.level === level && !top.includes(d));
+    if (part.length) out.push({ name: level === 'keep' ? '系统' : '其他', sub: `${part.length} 项`, bytes: sum(part), level });
+  }
+  // w = drawn size: differences are softened so the smallest piece still fits its name
+  return Object.keys(LEVEL).flatMap((l) => out.filter((d) => d.level === l).sort((a, b) => b.bytes - a.bytes)).map((d, id) => ({ ...d, id, w: (d.bytes / 1e9) ** 0.6 }));
+}
+let items = load(), view = location.hash.slice(1), freed = 0, hot = null, uid = 0, drawn = [];
+const selected = new Set(), of = (...l) => items.filter((d) => l.includes(d.level));
+
+// ---------- geometry ----------
+const areaOf = (p) => { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += p[j][0] * p[i][1] - p[i][0] * p[j][1]; return a / 2; };
+function centroid(p) {
+  let x = 0, y = 0, a = 0;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const c = p[j][0] * p[i][1] - p[i][0] * p[j][1]; a += c; x += (p[j][0] + p[i][0]) * c; y += (p[j][1] + p[i][1]) * c; }
+  return [x / (3 * a), y / (3 * a)];
+}
+const path = (p) => 'M' + p.map((q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L') + 'z';
+// Polygon with its corners rounded by up to r
+function soft(p, r) {
+  // a very short edge would leave a sharp tip: merge its two ends first
+  for (let i = 0; p.length > 4 && i < p.length;) {
+    const a = p[i], b = p[(i + 1) % p.length];
+    if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 38) { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; p = p.map((q) => (q === a ? m : q)).filter((q) => q !== b); i = 0; } else i++;
+  }
+  return p.map((c, i) => {
+    const go = (t) => { const L = Math.hypot(t[0] - c[0], t[1] - c[1]), k = Math.min(r / L, 0.5); return `${lerp(c[0], t[0], k).toFixed(1)} ${lerp(c[1], t[1], k).toFixed(1)}`; };
+    return `${i ? 'L' : 'M'}${go(p[(i + p.length - 1) % p.length])}Q${c[0].toFixed(1)} ${c[1].toFixed(1)} ${go(p[(i + 1) % p.length])}`;
+  }).join('') + 'z';
+}
+// x-crossings of a horizontal line, as the span around x
+function span(p, x, y) {
+  let l = -Infinity, r = Infinity, n = 0;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y)) {
+    const X = p[i][0] + ((y - p[i][1]) * (p[j][0] - p[i][0])) / (p[j][1] - p[i][1]);
+    if (X <= x) { l = Math.max(l, X); n++; } else r = Math.min(r, X);
+  }
+  return n % 2 ? [l, r] : null;
+}
+// Best spot for a two-line label: where a 34px-tall strip is widest.
+// With C, the part of the piece under the card does not count
+function spot(p, C) {
+  const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const c = centroid(p); let best = null;
+  for (let i = 1; i < 18; i++) for (let j = 1; j < 18; j++) {
+    const x = lerp(x0, x1, i / 18), y = lerp(y0, y1, j / 18), s = [-22, 0, 32].map((k) => span(p, x, y + k));
+    if (s.some((q) => !q)) continue;
+    const wall = C && y < C.b + 14 ? C.r : -Infinity;
+    const w = 2 * Math.min(...s.map((q) => Math.min(x - Math.max(q[0], wall), q[1] - x)));
+    if (w <= 0) continue;
+    const score = Math.min(w, 190) - Math.hypot(x - c[0], y - c[1]) * 1.1;
+    if (!best || score > best.score) best = { x, y, w, score };
+  }
+  return best || { x: c[0], y: c[1], w: 0 };
+}
+// The L-shaped room around the card, as a band that bends round its corner
+function around(W, H, C) {
+  return (u, v) => {
+    const X = lerp(C.r, W - 18, v), Y = lerp(C.b, H - 18, v), r = lerp(20, Math.min(190, (H - C.b) * 0.6), v), a = 0.36, b = 0.6;
+    if (u < a) return [X, lerp(18, Y - r, u / a)];
+    if (u < b) { const t = ((u - a) / (b - a)) * Math.PI / 2; return [X - r + Math.cos(t) * r, Y - r + Math.sin(t) * r]; }
+    return [lerp(X - r, 18, (u - b) / (1 - b)), Y];
+  };
+}
+const ell = (W, H, C) => [[C.r, 18], [W - 18, 18], [W - 18, H - 18], [18, H - 18], [18, C.b], [C.r, C.b]];
+// Cells of exactly proportional area filling any outline (weighted Voronoi)
+function cells(list, outline, map, gap, lanes = [0.3, 0.72]) {
+  const T = Math.abs(areaOf(outline)), total = weight(list); let acc = 0;
+  const S = list.map((d, i) => { const u = (acc + d.w / 2) / total; acc += d.w; const [x, y] = map(u, lanes[i % 2], d); return { d, x, y, w: 0, t: (d.w / total) * T }; });
+  const cut = (g) => S.map((s) => {
+    let p = outline;
+    for (const o of S) {
+      if (o === s) continue;
+      const nx = 2 * (o.x - s.x), ny = 2 * (o.y - s.y), c = o.x ** 2 + o.y ** 2 - s.x ** 2 - s.y ** 2 + s.w - o.w - Math.hypot(nx, ny) * g, q = [];
+      for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+        const A = p[j], B = p[i], da = nx * A[0] + ny * A[1] - c, db = nx * B[0] + ny * B[1] - c;
+        if ((da <= 0) !== (db <= 0)) { const t = da / (da - db); q.push([lerp(A[0], B[0], t), lerp(A[1], B[1], t)]); }
+        if (db <= 0) q.push(B);
+      }
+      p = q; if (p.length < 3) break;
+    }
+    return p;
+  });
+  for (let k = 0; k < 260; k++) cut(0).forEach((p, i) => {
+    const s = S[i], a = p.length > 2 ? Math.abs(areaOf(p)) : 0;
+    if (a > 1 && k < 180) { const c = centroid(p); s.x = lerp(s.x, c[0], 0.6); s.y = lerp(s.y, c[1], 0.6); }
+    s.w += (s.t - a) * 0.22;
+  });
+  return cut(gap).map((poly, i) => ({ d: S[i].d, poly })).filter((c) => c.poly.length > 2);
+}
+
+// ---------- shared pieces ----------
+const FACE = { '细体': '-apple-system, "PingFang SC", sans-serif', '衬线': 'ui-serif, "New York", "Songti SC", serif' };
+let face = '衬线';
+const pen = document.createElement('canvas').getContext('2d');
+const wide = (t, size) => { pen.font = `300 ${size}px ${FACE[face]}`; return pen.measureText(t).width; };
+const tick = (x, y, ink) => `<g class="tick" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><circle r="9"${ink ? ` style="fill:var(--pick,${ink})"` : ''}/><path${ink && parseInt(ink.slice(1, 3), 16) < 128 ? ' style="stroke:#fff"' : ''} d="M-3.8 .4l2.6 2.6 5-5.4"/></g>`;
+function twoLines(d, x, y, room, ink, max = 22) {
+  const size = Math.max(11, Math.min(max, room / 7, 14 * (room / Math.max(1, wide(d.name, 14)))));
+  let name = d.name; while (name.length > 2 && wide(name, size) > room + 1) name = name.slice(0, -2) + '…';
+  return `<text text-anchor="middle" fill="${ink}" x="${x}" font-size="${size}" y="${y}">${esc(name)}</text><text text-anchor="middle" fill="${ink}" x="${x}" font-size="${Math.max(11, size * 0.72)}" y="${y + Math.max(15, size)}" opacity=".8">${fmt(d.bytes)}</text>${tick(x, y - size - 10, ink)}`;
+}
+function oneLine(d, x, y, ink, size = 13) {
+  const a = wide(d.name, size), b = wide(fmt(d.bytes), size), l = x - (a + b + 12) / 2;
+  return `<text fill="${ink}" x="${l}" y="${y + size * 0.36}" font-size="${size}">${esc(d.name)}</text><text fill="${ink}" x="${l + a + 12}" y="${y + size * 0.36}" font-size="${size}" opacity=".8">${fmt(d.bytes)}</text>${tick(l - 16, y)}`;
+}
+// Art and text move together, but all text is drawn above all art
+const piece = (d, hit, art, text, o, move) => {
+  const g = (s) => `<g class="body ${d.level}" data-b="${d.id}" style="--o:${o[0].toFixed(1)}px ${o[1].toFixed(1)}px;--t:${move}">${s}</g>`;
+  return { hit: `<path class="hit${d.level === 'keep' ? ' locked' : ''}" data-id="${d.id}" d="${hit}"/>`, art: g(art), text: g(text) };
+};
+const MOVE = { recommend: 'translateY(-8px) scale(1.02)', ok: 'translateY(-4px) scale(1.01)', keep: 'scale(.97)' };
+const disc = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
+const stops = (l) => l.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('');
+const radial = (id, x, y, r, l) => `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${x}" cy="${y}" r="${r}">${stops(l)}</radialGradient>`;
+const mix = (a, b, t) => '#' + [1, 3, 5].map((i) => Math.round(lerp(parseInt(a.slice(i, i + 2), 16), parseInt(b.slice(i, i + 2), 16), t)).toString(16).padStart(2, '0')).join('');
+const along = (list, t) => { const k = Math.min(list.length - 1.001, t * (list.length - 1)), i = Math.floor(k); return list.length < 2 ? list[0] : mix(list[i], list[i + 1], k - i); };
+// Colour of an item inside its group's range
+const shade = (d, range) => { const g = of(d.level); return along(range[d.level], g.length > 1 ? g.indexOf(d) / (g.length - 1) : 0); };
+// Share of the height for stacked layers: never too thin for one line of text
+const layers = () => { const t = sum(items); let a = 0; return items.map((d) => { const from = a; a += 0.5 / items.length + (0.5 * d.bytes) / t; return { d, from, to: a }; }); };
+const stars = (W, H, fill, n = 60) => Array.from({ length: n }, (_, i) => { const a = (i * 0.618034) % 1, b = (i * 0.754877) % 1; return `<circle cx="${(a * W).toFixed(0)}" cy="${(b * H).toFixed(0)}" r="${i % 7 ? 0.9 : 1.7}" fill="${fill}" opacity="${0.25 + ((i * 0.37) % 0.5)}"/>`; }).join('');
+
+const LIGHT = '--ink:#0c2b1e;--glass:#ffffff80;--rim:#ffffffb0;--go:#0b7f4e;--go-ink:#fff', DARK = '--tip:#08251ce0;--ink:#eafff2;--glass:#ffffff14;--rim:#ffffff24;--go:#c9f58b;--go-ink:#0b2a1c';
+// Stones pressed together: round each cell's corners, then bend the whole sheet
+// with one shared wave, so both sides of every seam curve the same way
+const bend = ([x, y]) => [x + Math.sin(y / 62 + 1.2) * 9 + Math.sin((x + y) / 53) * 3, y + Math.sin(x / 68 + 0.5) * 9 + Math.sin((x - y) / 57) * 3];
+function pressed(p, r) {
+  for (let i = 0; p.length > 4 && i < p.length;) {
+    const a = p[i], b = p[(i + 1) % p.length];
+    if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 20) { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; p = p.map((q) => (q === a ? m : q)).filter((q) => q !== b); i = 0; } else i++;
+  }
+  const cut = p.map((c, i) => [p[(i + p.length - 1) % p.length], p[(i + 1) % p.length]].map((t) => { const k = Math.min(r / Math.hypot(t[0] - c[0], t[1] - c[1]), 0.5); return [lerp(c[0], t[0], k), lerp(c[1], t[1], k)]; }));
+  return p.flatMap((c, i) => {
+    const [a, b] = cut[i], n = cut[(i + 1) % p.length][0], steps = Math.max(1, Math.ceil(Math.hypot(n[0] - b[0], n[1] - b[1]) / 12));
+    return [...Array.from({ length: 9 }, (_, k) => { const t = k / 8, u = 1 - t; return [0, 1].map((z) => u * u * a[z] + 2 * u * t * c[z] + t * t * b[z]); }), ...Array.from({ length: steps - 1 }, (_, k) => [lerp(b[0], n[0], (k + 1) / steps), lerp(b[1], n[1], (k + 1) / steps)])];
+  }).map(bend);
+}
+// Dark ink ground, cool clear glass for the rest; only 推荐清理 carries green light.
+// paint(q, d) draws one green stone from its outline q, in one flat colour
+const INK = '--tip:#08201af2;--ink:#f2fbf6;--glass:#0a2a2066;--rim:#ffffff30;--go:#c9f58b;--go-ink:#0b2a1c;--pick:#c9f58b;--ok:#2d4f45;--keep:#12302a;--bg:#04110d;--sheen:linear-gradient(155deg,#ffffff26,#ffffff05 45%,#ffffff10),radial-gradient(75% 90% at 100% 12%,#8fd67a4d,#8fd67a00),radial-gradient(80% 70% at 12% 108%,#3fae7c40,#3fae7c00)';
+const lit = (name, note, { css, paint, ink = '#f7fffc' }) => ({ name, note, css: `${INK};${css}`, draw(W, H, C, id) {
+  // the stones run a little way under the panel, and the panel itself holds the green light (--sheen)
+  const c = { r: C.r - 42, b: C.b - 28 }, o = ell(W, H, c).map(([x, y]) => [Math.max(24, Math.min(x, W - 24)), Math.max(24, Math.min(y, H - 24))]);
+  return { pieces: cells(items, o, around(W, H, c), 2.6).map(({ d, poly }) => {
+    const shape = pressed(poly, 44), q = path(shape), s = spot(shape, C), m = centroid(shape);
+    const art = d.level === 'recommend' ? paint(q, d) : `<path class="rock" d="${q}" fill="#6fe0b8" fill-opacity="${d.level === 'ok' ? 0.12 : 0.04}" stroke="#e2fff3" stroke-opacity="${d.level === 'ok' ? 0.2 : 0.13}"/>`;
+    return { ...piece(d, q, art, twoLines(d, s.x, s.y, s.w - 18, { recommend: ink, ok: '#f7fffc', keep: '#b4c6cd' }[d.level]), m, { recommend: 'scale(1.035)', ok: 'scale(1.025)', keep: 'scale(.96)' }[d.level]), id: d.id, poly, c: m };
+  }) };
+} });
+const stone = (q, c) => `<path class="rock" d="${q}" fill="${c}"/>`;
+const IDEAS = {
+  fade: lit('浅绿', '每块一个平的浅色，从嫩绿到薄荷', {
+    css: '--rec:#c6efb0;--pick:#0b2a1c', ink: '#0b2a1c',
+    paint: (q, d) => { const g = of(d.level); return stone(q, along(['#d6f5a6', '#bcebac', '#a2dfba'], g.indexOf(d) / Math.max(1, g.length - 1))); } }),
+  edge: lit('亮嫩绿', '和清理按钮同一个颜色，配深色字', {
+    css: '--rec:#c9f58b;--pick:#0b2a1c', ink: '#0b2a1c', paint: (q) => stone(q, '#c9f58b') }),
+  glass: { name: '玻璃苔石', note: '苔石换成半透明玻璃，底下透出模糊的绿色光',
+    css: LIGHT + ';--rec:#0b7f4e;--ok:#ffffff;--keep:#a9d5bd;--bg:radial-gradient(45% 60% at 88% 12%,#b6f09a 0,#b6f09a00),radial-gradient(50% 65% at 30% 95%,#7fe0c4 0,#7fe0c400),radial-gradient(40% 50% at 60% 55%,#d8f7a6 0,#d8f7a600),#e6f8ec',
+    draw(W, H, C, id) {
+      const defs = `<linearGradient id="${id}r" x1="0" y1="0" x2="1" y2="1">${stops([[0, '#0f8d58', 0.96], [1, '#07694a', 0.9]])}</linearGradient><linearGradient id="${id}o" x1="0" y1="0" x2="1" y2="1">${stops([[0, '#ffffff', 0.82], [1, '#ffffff', 0.34]])}</linearGradient><linearGradient id="${id}k" x1="0" y1="0" x2="1" y2="1">${stops([[0, '#ffffff', 0.32], [1, '#ffffff', 0.1]])}</linearGradient><radialGradient id="${id}g" cx="1" cy="0" r=".62">${stops([[0, '#cdf77f', 0.75], [1, '#cdf77f', 0]])}</radialGradient>`;
+      return { defs, pieces: cells(items, ell(W, H, C), around(W, H, C), 4).map(({ d, poly }) => {
+        const p = soft(poly, 62), s = spot(poly), k = { recommend: 'r', ok: 'o', keep: 'k' }[d.level];
+        return piece(d, path(poly), `<path d="${p}" fill="url(#${id}${k})" stroke="#fff" stroke-opacity="${k === 'r' ? 0.3 : 0.75}"/>${k === 'r' ? `<path d="${p}" fill="url(#${id}g)"/>` : ''}`, twoLines(d, s.x, s.y, s.w - 16, k === 'r' ? '#fff' : '#0c2b1e'), centroid(poly), MOVE[d.level]);
+      }) };
+    } },
+  mist: { name: '雾山', note: '山峦加上雾气，每一层都写着名字',
+    css: LIGHT + ';--rec:#0b7a4b;--ok:#86d5a9;--keep:#dcf3e3;--bg:radial-gradient(40% 55% at 78% 4%,#e9f9b4 0,#e9f9b400),linear-gradient(#f4fcf3,#d9f3e4)',
+    draw(W, H, C) {
+      const range = { recommend: ['#065f3e', '#178657'], ok: ['#74cb9b', '#bdeacd'], keep: ['#dbf4e3'] }, L = layers(), end = L.at(-1).to;
+      const top = (x) => lerp(C.b + 26, 46, ease((x - C.r + 30) / (W * 0.36)));
+      const at = (f, x, i) => H - (f / end) * (H - top(x)) - (i ? (Math.sin(x / 190 + i * 1.9) * 6 + Math.sin(x / 83 + i * 2.7) * 3) * (1 - 0.75 * ease((x - W * 0.6) / (W * 0.2))) : 0);
+      return { pieces: L.map(({ d, from, to }, i) => {
+        const p = path([...Array.from({ length: 121 }, (_, k) => [(W * k) / 120, at(to, (W * k) / 120, i + 1)]), [W, H + 30], [0, H + 30]]);
+        const haze = Array.from({ length: 14 }, (_, k) => `<path d="${p}" transform="translate(0,${(-1.6 * (14 - k)).toFixed(1)})" fill="#fff" opacity=".028"/>`).join('');
+        const x = W * 0.8, y = (at(to, x, i + 1) + at(from, x, i)) / 2;
+        return piece(d, p, (i < L.length - 1 ? haze : '') + `<path d="${p}" fill="${shade(d, range)}"/>`, oneLine(d, x, y, d.level === 'recommend' ? '#fff' : '#0c2b1e', to - from > 0.08 ? 17 : 13), [x, y], 'translateY(-7px)');
+      }).reverse() };
+    } },
+  planets: { name: '星球', note: '大星球最近，先清它；远处的小月亮不用管',
+    css: LIGHT + ';--rec:#0b7f4e;--ok:#a9e3bd;--keep:#dfeee4;--bg:radial-gradient(50% 70% at 85% 85%,#c6f3a6 0,#c6f3a600),radial-gradient(45% 60% at 12% 90%,#b3eedb 0,#b3eedb00),linear-gradient(#f7fdf6,#e5f7ed)',
+    draw(W, H, C, id) {
+      const r1 = Math.min(((H - 60) / 2) * 0.88, (W - C.r) * 0.37), r2 = Math.min((H - C.b - 34) / 2, (W - 2 * r1 - 90) / 2), r3 = Math.min(52, r1 * 0.2);
+      const set = [['recommend', W - r1 - 34, H - r1 - 26, r1, '#1a9c66', '#05603f', '#b9ef7e', '#fff'], ['ok', 22 + r2, H - r2 - 18, r2, '#f4fdf3', '#a3dfba', '#ffffff', '#0c2b1e'], ['keep', C.r + (W - C.r) * 0.16, 34 + r3, r3, '#ffffff', '#cfe6d7', '#ffffff', '#3d5f4d']];
+      let defs = '', under = stars(W, H, '#2a8f62', 46);
+      under += `<path d="M${set[1][1]} ${set[1][2]}Q${C.r + 40} ${H * 0.3} ${set[2][1]} ${set[2][2]}T${set[0][1]} ${set[0][2]}" fill="none" stroke="#0b7f4e" stroke-opacity=".2" stroke-dasharray="1 7" stroke-linecap="round" stroke-width="2"/>`;
+      const pieces = set.flatMap(([level, x, y, r, a, b, glow, ink], i) => {
+        const list = of(level); if (!list.length) return [];
+        defs += radial(`${id}p${i}`, x - r * 0.4, y - r * 0.5, r * 1.6, [[0, a], [1, b]]) + radial(`${id}h${i}`, x, y, r * 1.28, [[0.74, glow, 0.5], [1, glow, 0]]);
+        under += `<path d="${disc(x, y, r * 1.28)}" fill="url(#${id}h${i})"/><path d="${disc(x, y, r)}" fill="url(#${id}p${i})" opacity=".55"/>`;
+        if (list.length === 1) return [piece(list[0], disc(x, y, r), `<path d="${disc(x, y, r - 2)}" fill="url(#${id}p${i})"/>`, twoLines(list[0], x, y, r * 1.5, ink), [x, y], MOVE[level])];
+        // cloud bands, widest item at the equator where there is most room for its name
+        const order = []; list.forEach((d, k) => (k % 2 ? order.push(d) : order.unshift(d)));
+        const total = sum(list); let t = 0;
+        return order.map((d, k) => {
+          const y0 = t, y1 = (t += 0.55 / list.length + (0.45 * d.bytes) / total);
+          const edge = (f, q) => (f < 0.001 ? -r : f > 0.999 ? r : lerp(-r, r, f) + Math.sin((q / r) * 2.4 + f * 9) * r * 0.022 + (1 - (q / r) ** 2) * r * 0.05 - r * 0.03);
+          const up = [], down = [];
+          for (let j = 0; j <= 160; j++) { const q = lerp(-r, r, j / 160), c = Math.sqrt(Math.max(0, r * r - q * q)), A = Math.max(-c, edge(y0, q)), B = Math.min(c, edge(y1, q)); if (A < B) { up.push([x + q, y + A]); down.unshift([x + q, y + B]); } }
+          const poly = [...up, ...down], cap = k === 0 ? 5 : k === order.length - 1 ? -5 : 0, my = y + (edge(y0, 0) + edge(y1, 0)) / 2 + cap;
+          const chord = 2 * Math.sqrt(Math.max(0, r * r - (Math.abs(my - y) + 7) ** 2)) - 14, tall = (y1 - y0) * 2 * r, want = tall > 60 ? 18 : tall > 40 ? 15 : 13;
+          const size = Math.max(10, Math.min(want, (want * (chord - 12)) / (wide(d.name + fmt(d.bytes), want))));
+          return piece(d, path(poly), `<path d="${path(poly)}" fill="url(#${id}p${i})"/><path d="${path(poly)}" fill="${k % 2 ? '#fff' : '#0b7f4e'}" opacity="${k % 2 ? 0.09 : 0.06}"/>`, oneLine(d, x, my, ink, size), [x, my], 'translateY(-6px)');
+        });
+      });
+      return { defs, under, pieces };
+    } },
+  dawn: { name: '日出', note: '从发光的核心往外一圈圈变暗，越亮越该清理',
+    css: DARK + ';--rec:#c9f58b;--ok:#2c9c82;--keep:#1c4f4b;--bg:radial-gradient(70% 90% at 64% 88%,#12614c 0,#12614c00),linear-gradient(#04130f,#072a22)',
+    draw(W, H, C, id) {
+      const range = { recommend: ['#e4ff9e', '#7fdd92'], ok: ['#23826c', '#125249'], keep: ['#0d3a37'] }, L = layers(), end = L.at(-1).to;
+      const cx = C.r + (W - C.r) * 0.52, top = 34, dx = cx - C.r, dy = C.b + 14, cy = Math.min(H - 40, (dx * dx + dy * dy - top * top) / (2 * (dy - top))), R = cy - top;
+      let defs = '';
+      const pieces = L.map(({ d, from, to }, i) => {
+        const r = (to / end) * R, q = (from / end) * R, c = shade(d, range);
+        defs += radial(`${id}d${i}`, cx, cy, r, [[Math.max(0, q / r - 0.02), mix(c, '#04201a', d.level === 'recommend' ? 0.05 : 0.2)], [1, mix(c, '#f4ffd8', 0.13)]]);
+        // sit a little lower so the ring's curve doesn't cut the ends of the text
+        const y = i ? cy - (r + q) / 2 + (wide(`${d.name}  ${fmt(d.bytes)}`, 13) ** 2) / (r * 16) : cy;
+        return piece(d, disc(cx, cy, r), `<path d="${disc(cx, cy, r)}" fill="url(#${id}d${i})"/>`, i ? oneLine(d, cx, y, d.level === 'recommend' ? '#0b2a1c' : '#eafff2', r - q > 44 ? 16 : 13) : twoLines(d, cx, y, r * 1.5, '#0b2a1c'), [cx, cy], `scale(${(1 + 8 / r).toFixed(3)})`);
+      });
+      defs += radial(id + 'a', cx, cy, R * 1.22, [[0.8, '#56d6a0', 0.35], [1, '#56d6a0', 0]]);
+      return { defs, under: stars(W, H, '#d6ffe6') + `<path d="${disc(cx, cy, R * 1.22)}" fill="url(#${id}a)"/>`, pieces: pieces.reverse() };
+    } },
+  nebula: { name: '星云', note: '没有边框，只有叠在一起的模糊光团',
+    css: DARK + ';--rec:#c3f48d;--ok:#1b8a74;--keep:#24524e;--bg:radial-gradient(60% 70% at 70% 30%,#0f5a48 0,#0f5a4800),radial-gradient(50% 60% at 20% 90%,#0d4a44 0,#0d4a4400),#04130f',
+    draw(W, H, C, id) {
+      const col = { recommend: ['#d6fb9c', '#7fe39a'], ok: ['#1b806c', '#15907f'], keep: ['#1d4b47', '#1d4b47'] };
+      const defs = Object.entries(col).map(([l, [a, b]]) => `<radialGradient id="${id}${l}">${stops([[0, a], [0.5, mix(a, b, 0.6), 0.95], [0.76, b, 0.42], [1, b, 0]])}</radialGradient>`).join('');
+      return { defs, under: stars(W, H, '#d6ffe6', 90), pieces: cells(items, ell(W, H, C), around(W, H, C), 0).map(({ d, poly }) => {
+        const c = centroid(poly), r = Math.sqrt(Math.abs(areaOf(poly)) / Math.PI);
+        return piece(d, path(poly), `<path d="${disc(c[0], c[1], r * 1.42)}" fill="url(#${id}${d.level})"/>`, twoLines(d, c[0], c[1], r * 1.35, d.level === 'recommend' ? '#0b2a1c' : '#fff'), c, d.level === 'keep' ? 'scale(.94)' : 'scale(1.07)');
+      }).sort((a, b) => a.hit.includes('locked') - b.hit.includes('locked')) };
+    } },
+};
+function render(idea, W, H, C) {
+  const r = items.length ? idea.draw(W, H, C, 'g' + uid++) : { pieces: [] }; drawn = r.pieces;
+  const all = (k) => r.pieces.map((p) => p[k]).join('');
+  return `<defs>${r.defs || ''}</defs>${r.under || ''}${all('art')}${all('text')}${all('hit')}`;
+}
+
+// ---------- views ----------
+function show() {
+  const idea = IDEAS[view]; $('all').hidden = !!idea; $('stage').hidden = !idea; $('tip').hidden = true; hot = null;
+  for (const b of $('bar').children) b.classList.toggle('on', b.id !== 'reset' && b.dataset.v === (idea ? view : ''));
+  if (!idea) {
+    $('all').innerHTML = Object.entries(IDEAS).map(([k, i]) => `<button data-v="${k}"><svg viewBox="0 0 1180 715" style="${i.css}">${render(i, 1180, 715, { r: 300, b: 268 })}<rect x="16" y="16" width="270" height="238" rx="24" fill="var(--glass)" stroke="var(--rim)"/><text x="36" y="72" font-size="44" font-weight="200" fill="var(--ink)">143.0 GB</text></svg><b>${i.name}</b><span>${i.note}</span></button>`).join('');
+    return;
+  }
+  $('stage').style.cssText = idea.css; $('stage').classList.toggle('rocks', idea.css.startsWith(INK)); sync();
+  const c = $('card'), s = $('stage'); s.querySelector(':scope > svg')?.remove();
+  s.insertAdjacentHTML('beforeend', `<svg>${render(idea, s.clientWidth, s.clientHeight, { r: 30 + c.offsetWidth, b: 30 + c.offsetHeight })}</svg>`); sync();
+}
+function sync() {
+  const b = sum(items.filter((d) => selected.has(d.id)));
+  $('num').innerHTML = `${((FREE + freed + b) / 1e9).toFixed(1)}<small>GB</small>`;
+  $('cap').textContent = b ? `清理后可用，多出 ${fmt(b)}` : '可用空间';
+  $('levels').innerHTML = Object.entries(LEVEL).map(([l, t]) => `<button class="lv" data-l="${l}"><i style="background:var(--${{ recommend: 'rec' }[l] || l})"></i>${t}<span>${fmt(sum(of(l)))}</span></button>`).join('');
+  $('clean').textContent = b ? `清理 ${fmt(b)}` : '清理'; $('clean').disabled = !b;
+  for (const n of $('stage').querySelectorAll('.body')) n.classList.toggle('sel', selected.has(+n.dataset.b));
+}
+function touch(id) {
+  if (id === hot) return; hot = id;
+  for (const n of $('stage').querySelectorAll('.body')) n.classList.toggle('hot', +n.dataset.b === id);
+  // a swelling stone nudges the ones it touches
+  const me = drawn.find((p) => p.poly && p.id === id), soft = items.find((x) => x.id === id)?.level === 'keep';
+  for (const n of $('stage').querySelectorAll('.body')) {
+    const p = drawn.find((x) => x.id === +n.dataset.b), by = me && p && p !== me && p.poly.some((a) => me.poly.some((b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 22));
+    n.classList.toggle('near', !!by);
+    if (by) { const x = p.c[0] - me.c[0], y = p.c[1] - me.c[1], k = (soft ? -2 : 5) / Math.hypot(x, y); n.style.setProperty('--p', `translate(${(x * k).toFixed(1)}px,${(y * k).toFixed(1)}px)`); }
+  }
+  const d = items.find((x) => x.id === id); $('tip').hidden = !d;
+  if (d) $('tip').innerHTML = `<b>${esc(d.name)}</b><p>${esc(d.sub)}，${fmt(d.bytes)}，${LEVEL[d.level]}</p><p>${COST[d.level]}</p>`;
+}
+$('stage').addEventListener('pointermove', (e) => {
+  touch(e.target.dataset.id ? +e.target.dataset.id : null);
+  const s = $('stage').getBoundingClientRect(), t = $('tip'), x = e.clientX - s.left, y = e.clientY - s.top;
+  t.style.left = (x + 250 > s.width ? x - 248 : x + 18) + 'px'; t.style.top = Math.min(y + 18, s.height - t.offsetHeight - 10) + 'px';
+});
+$('stage').addEventListener('pointerleave', () => touch(null));
+$('stage').addEventListener('click', (e) => {
+  const id = e.target.dataset.id, l = e.target.closest('[data-l]')?.dataset.l;
+  const can = (id ? items.filter((d) => d.id === +id) : l ? of(l) : []).filter((d) => d.level !== 'keep'), on = can.every((d) => selected.has(d.id));
+  for (const d of can) on ? selected.delete(d.id) : selected.add(d.id);
+  if (can.length) sync();
+});
+$('clean').onclick = () => { // demo only: nothing on disk is touched
+  freed += sum(items.filter((d) => selected.has(d.id))); items = items.filter((d) => !selected.has(d.id)); selected.clear(); show();
+};
+$('bar').innerHTML = `<button data-v="">总览</button>${Object.entries(IDEAS).map(([k, i]) => `<button data-v="${k}">${i.name}</button>`).join('')}<span id="faces">${Object.keys(FACE).map((f) => `<button data-f="${f}">${f}</button>`).join('')}</span><button id="reset">重来</button>`;
+const setFace = (f) => { face = f; document.body.style.setProperty('--face', FACE[f]); for (const b of $('faces').children) b.classList.toggle('on', b.dataset.f === f); };
+setFace(face); $('faces').onclick = (e) => { if (e.target.dataset.f) { setFace(e.target.dataset.f); show(); } };
+const go = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; view = b.dataset.v; history.replaceState(null, '', '#' + view); show(); };
+$('bar').addEventListener('click', go); $('all').addEventListener('click', go);
+$('reset').onclick = () => { items = load(); selected.clear(); freed = 0; show(); };
+addEventListener('resize', () => { if (IDEAS[view]) show(); });
+show();
+}
+</script>
+</body>
+</html>

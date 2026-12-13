@@ -1,0 +1,3 @@
+/* Prototype only: preview the intended serif (New York) from the local copy */
+@font-face { font-family: "NY Local"; src: url("../local-fonts/NewYork.ttf"); }
+:root { --serif: "NY Local", "Songti SC", serif; }

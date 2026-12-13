@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8">
+  <title>残留发现草图</title>
+  <link rel="stylesheet" href="app/style.css">
+  <style>
+    .stone.leftover path.body { fill: #342812; stroke: #b99f5466; }
+    .stone.leftover text { fill: var(--ink); }
+    .tag.warn { cursor: help; }
+  </style>
+</head>
+<body>
+  <header class="titlebar">
+    <span class="app-title">Cleaner</span>
+    <nav>
+      <button id="scanBtn" class="link" hidden>重新扫描</button>
+      <button id="cancelBtn" class="link" hidden>停止</button>
+    </nav>
+  </header>
+
+  <main>
+    <aside class="panel">
+      <section class="hero">
+        <div class="big"><span id="bigFrom" class="from"></span><span id="bigNum"></span><span id="bigUnit" class="unit"></span></div>
+        <div id="bigCaption" class="caption">扫描缓存，看看哪些能放心清理</div>
+        <div id="disk" class="disk" hidden>
+          <div class="diskbar">
+            <span id="segUsed" class="seg used"></span><span id="segCache" class="seg cache"></span><span id="segSel" class="seg sel"></span><span id="segFree" class="seg free"></span>
+          </div>
+          <div id="diskTotal" class="disk-total"></div>
+        </div>
+        <p id="summary" class="summary"></p>
+        <div id="progressLine" class="progress" hidden><div id="progressBar"></div></div>
+      </section>
+
+      <div id="groups" class="groups"></div>
+
+      <footer class="panel-foot">
+        <span id="selectedInfo" class="muted">未选择</span>
+        <button id="cleanBtn" class="primary" disabled>清理</button>
+      </footer>
+    </aside>
+
+    <section class="garden" id="garden">
+      <canvas id="sky" aria-hidden="true"></canvas>
+      <svg id="map" role="img" aria-label="缓存占用图"></svg>
+      <div id="emptyGarden" class="empty-garden">
+        <svg viewBox="0 0 240 240" class="rake" aria-hidden="true">
+          <circle cx="120" cy="120" r="112" /><circle cx="120" cy="120" r="96" />
+          <circle cx="120" cy="120" r="80" />
+          <circle id="scanRing" cx="120" cy="120" r="112" pathLength="1" />
+        </svg>
+        <button id="bigScanBtn" class="big-scan">开始扫描</button>
+        <p id="scanNote">扫描缓存、日志和开发工具缓存，扫描不会删除任何东西</p>
+      </div>
+    </section>
+  </main>
+
+  <div id="tooltip" class="tooltip" hidden></div>
+
+  <dialog id="confirm">
+    <h2 id="confirmTitle"></h2>
+    <ul id="confirmList" class="confirm-list"></ul>
+    <p id="confirmNote" class="confirm-note" hidden></p>
+    <div class="dialog-actions">
+      <button id="confirmNo" class="ghost">取消</button>
+      <button id="confirmYes" class="primary">清理</button>
+    </div>
+  </dialog>
+
+  <script src="data.js"></script>
+  <script>
+    // Sketch: the real interface with a fake backend. Nothing is read or removed.
+    const K = 1024, GONE = [
+      ['西瓜加速（旧版）', 46756, ['leftover', 'samename']], ['UU 加速器', 37960, ['leftover', 'daemonOn']], ['ClashX', 6204, ['leftover', 'daemon']],
+      ['Adobe Photoshop', 5076, ['leftover', 'daemon']], ['奇游加速器', 4928, ['leftover', 'daemon']],
+    ].map(([name, kb, tags]) => ({ name, bytes: kb * K, tags, level: 'leftover' }));
+    const dupe = /clashx|uumac|uubooster|qeeyou|adobe|photoshop|seppd/i;
+    const rows = [...(window.PROTO_DATA || []).filter((d) => !dupe.test(d.name)).map((d) => ({ ...d, tags: [d.type] })), ...GONE]
+      .map((d, i) => ({ ...d, groupKey: 'k' + i, path: '/Users/me/Library/' + d.name, folder: d.name, displayName: d.name, reason: d.level === 'leftover' ? '这个 App 已经不在这台 Mac 上，这些是它留下的设置、缓存和日志' : '', icon: null }));
+    let onItem, free = 164e9;
+    window.cleaner = {
+      startScan: async () => { rows.forEach((r) => onItem(r)); return { ok: true }; }, cancelScan() {}, reveal() {},
+      clean: async (keys) => { const results = rows.filter((r) => keys.includes(r.groupKey)).map((r) => ({ groupKey: r.groupKey, path: r.path, bytes: r.bytes, action: r.level === 'recommend' ? 'deleted' : 'trashed' })); const f = results.filter((r) => r.action === 'deleted').reduce((s, r) => s + r.bytes, 0); free += f; return { results, disk: { free, total: 494e9 }, freedMeasured: f }; },
+      diskSpace: async () => ({ free, total: 494e9 }), loadProtected: async () => ({ ok: true, ids: [] }), saveProtected: async () => {},
+      onItem: (f) => { onItem = f; }, onProgress() {},
+    };
+  </script>
+  <script src="app/stones.js"></script>
+  <script src="app/sky.js"></script>
+  <script src="app/renderer.js"></script>
+  <script>
+    LEVELS.splice(2, 0, { key: 'leftover', title: '卸载残留', selectAll: false, desc: 'App 已经删了，这些是它留下的文件。会移到废纸篓，可以放回' });
+    Object.assign(TAGS, {
+      leftover: { label: '已卸载', tone: 'type', desc: '这台 Mac 上找不到这个 App 了，这些是它留下的设置、缓存和日志' },
+      daemonOn: { label: '后台程序还在运行', tone: 'warn', desc: 'App 删了，但它装的后台程序还在运行。删除它需要管理员密码，点一下在访达中显示，由你手动删除' },
+      daemon: { label: '留有后台程序', tone: 'warn', desc: 'App 删了，但它装的后台程序还留在系统里。删除它需要管理员密码，点一下在访达中显示，由你手动删除' },
+      samename: { label: '装有同名 App', tone: 'warn', desc: '这台 Mac 上还有一个同名的 App，这些文件看起来属于旧版。不确定的话先别删' },
+    });
+    startScan().then(() => document.querySelector('.group.leftover').scrollIntoView());
+  </script>
+</body>
+</html>

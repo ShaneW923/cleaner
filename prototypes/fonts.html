@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>英文衬线字体对比</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Fraunces:opsz,wght,SOFT@9..144,300..500,100&family=Instrument+Serif&family=Newsreader:opsz,wght@6..72,300..500&family=Playfair+Display:wght@400;500&display=block">
+<style>
+  /* Reference only: Apple's New York, read from this Mac's system folder */
+  /* Klim test fonts: evaluation only, never ship or commit */
+  @font-face { font-family: "Tiempos Text"; src: url("local-fonts/KlimTestFonts/Test%20web%20fonts%20%28Variable%2C%20WOFF2%29/Test%20Tiempos%20Collection/Test%20Tiempos%20Text/test-tiempos-text-vf-roman.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Tiempos Headline"; src: url("local-fonts/KlimTestFonts/Test%20web%20fonts%20%28Variable%2C%20WOFF2%29/Test%20Tiempos%20Collection/Test%20Tiempos%20Headline/test-tiempos-headline-vf-roman.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Tiempos Fine"; src: url("local-fonts/KlimTestFonts/Test%20web%20fonts%20%28Variable%2C%20WOFF2%29/Test%20Tiempos%20Collection/Test%20Tiempos%20Fine/test-tiempos-fine-vf-roman.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "NY Local"; src: url("local-fonts/NewYork.ttf"); }
+  :root { --bg: #090805; --ink: #fffbea; --muted: #aea791; --faint: #6f6a5a; --line: #ffffff14; --accent: #ffe27d; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 48px 28px 80px; }
+  .row { display: grid; grid-template-columns: minmax(120px, 170px) 1fr; gap: 32px; padding: 36px 0; border-top: 1px solid var(--line); }
+  .name { font-size: 20px; font-weight: 600; }
+  .note { color: var(--faint); font-size: 12px; margin-top: 4px; }
+  .label { color: var(--accent); font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .samples { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 28px 40px; align-items: center; font-family: var(--f), "Songti SC", serif; }
+  .brand { display: flex; align-items: center; gap: 12px; font-size: 26px; letter-spacing: .01em; }
+  .brand img { width: 44px; height: 44px; }
+  .word { font-size: 58px; font-weight: 300; line-height: 1; }
+  h1 { margin: 14px 0 0; font-size: 34px; font-weight: 300; letter-spacing: .02em; }
+  h1 span { color: var(--muted); }
+  svg text { font-family: var(--f), "Songti SC", serif; text-anchor: middle; font-weight: 300; }
+</style>
+</head>
+<body>
+<main>
+  <div id="rows"></div>
+</main>
+<script>
+  const fonts = [
+    { label: '参考', name: 'New York', f: "'NY Local'" },
+    { label: 'T1', name: 'Tiempos Text', note: '正文款', f: "'Tiempos Text'" },
+    { label: 'T2', name: 'Tiempos Headline', note: '标题款', f: "'Tiempos Headline'" },
+    { label: 'T3', name: 'Tiempos Fine', note: '大字展示款', f: "'Tiempos Fine'" },
+    { label: '现在', name: '宋体里的英文', f: "'Songti SC'" },
+    { label: 'A', name: 'Newsreader', note: '需联网', f: "'Newsreader'" },
+    { label: 'B', name: 'Fraunces', note: '需联网', f: "'Fraunces'", extra: 'font-variation-settings:\'SOFT\' 100' },
+    { label: 'C', name: 'Instrument Serif', note: '需联网', f: "'Instrument Serif'" },
+    { label: 'D', name: 'Cormorant Garamond', note: '需联网', f: "'Cormorant Garamond'" },
+    { label: 'E', name: 'Playfair Display', note: '需联网', f: "'Playfair Display'" },
+  ];
+  // Two stones the way the app draws them: a lit one and a dark one
+  const stones = `
+    <svg viewBox="0 0 330 170" width="330" height="170">
+      <path d="M20 95C14 50 52 18 100 20c46 2 76 30 72 78-4 46-38 64-80 62-44-2-68-22-72-65Z" fill="#fbe7a0"/>
+      <text x="96" y="86" font-size="20" fill="#3a2f12">Homebrew</text>
+      <text x="96" y="110" font-size="14" fill="#6b5a2a">1.9 GB</text>
+      <path d="M190 70c6-40 46-58 86-46 38 12 48 52 40 88-8 36-40 52-76 46-40-6-56-44-50-88Z" fill="#2c2a26"/>
+      <text x="254" y="88" font-size="17" fill="#f1ead3">Google Chrome</text>
+      <text x="254" y="110" font-size="13" fill="#a89f88">2.6 GB</text>
+    </svg>`;
+  document.getElementById('rows').innerHTML = fonts.map((x) => `
+    <section class="row">
+      <div><div class="label">${x.label}</div><div class="name">${x.name}</div>${x.note ? `<div class="note">${x.note}</div>` : ''}</div>
+      <div class="samples" style="--f:${x.f};${x.extra || ''}">
+        <div>
+          <div class="brand"><img src="starsweep-icon.png" alt="">StarSweep</div>
+        </div>
+        <div>
+          <div class="word">StarSweep</div>
+          <h1>清掉的，<span>都变成星星。</span></h1>
+        </div>
+        <div style="${x.extra || ''}">${stones}</div>
+      </div>
+    </section>`).join('');
+</script>
+</body>
+</html>

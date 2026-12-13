@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>Vacuum logo 草图</title>
+<style>
+  :root { --bg:#090805; --ink:#fffbea; --muted:#aea791; --accent:#ffe27d; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.5 -apple-system, "PingFang SC", sans-serif; padding:40px 48px 80px; }
+  h1 { font-size:22px; font-weight:600; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 36px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:28px; }
+  .card { display:flex; flex-direction:column; align-items:center; gap:12px; }
+  .card .big { width:100%; max-width:240px; aspect-ratio:1; }
+  .card b { font-size:16px; font-weight:600; }
+  .card .why { color:var(--muted); font-size:13px; text-align:center; max-width:240px; min-height:40px; }
+  h2 { font-size:15px; font-weight:600; margin:48px 0 14px; color:var(--muted); }
+  .docks { display:grid; gap:14px; }
+  .dock { display:flex; flex-wrap:wrap; align-items:flex-end; gap:22px; padding:16px 22px; border-radius:18px; }
+  .dock .one { display:flex; flex-direction:column; align-items:center; gap:6px; font-size:11px; }
+  .dock .sizes { display:flex; align-items:flex-end; gap:10px; }
+  .night  { background:#090805; outline:1px solid rgb(255 251 234 / .08); }
+  .purple { background:#4b3a78; }
+  .light  { background:#e8e4da; color:#3a362c; }
+  .tag { width:74px; flex:none; font-size:12px; opacity:.7; align-self:center; }
+</style>
+</head>
+<body>
+<h1>Vacuum · logo 草图</h1>
+<p class="sub">四个方向，同一套颜色：深色底、月光黄、淡白线条，不用渐变和光晕。下面是缩到 Dock 和菜单大小的样子，放在三种壁纸上。</p>
+
+<div class="grid" id="big"></div>
+
+<h2>缩小后（128 · 64 · 32 px）</h2>
+<div class="docks" id="docks"></div>
+
+<script>
+const ACC = '#ffe27d', INK = '#fffbea', TILE = '#15130d';
+
+function glint(x, y, r) {
+  const k = r * .12;
+  return `M${x} ${y - r} Q${x + k} ${y - k} ${x + r} ${y} Q${x + k} ${y + k} ${x} ${y + r} Q${x - k} ${y + k} ${x - r} ${y} Q${x - k} ${y - k} ${x} ${y - r}Z`;
+}
+
+// A 真空罩：空的玻璃罩，里面只剩一颗星
+function jar() {
+  return `
+    <path d="M338 712 V470 A174 174 0 0 1 686 470 V712" fill="rgb(255 251 234 / .04)" stroke="${INK}" stroke-opacity=".85" stroke-width="22" stroke-linejoin="round"/>
+    <circle cx="512" cy="272" r="22" fill="${INK}" fill-opacity=".85"/>
+    <line x1="292" y1="728" x2="732" y2="728" stroke="${INK}" stroke-opacity=".85" stroke-width="22" stroke-linecap="round"/>
+    <path d="${glint(512, 540, 92)}" fill="${ACC}"/>`;
+}
+
+// B 旋涡：星尘沿螺旋被吸到中心
+function swirl() {
+  let s = '';
+  for (let arm = 0; arm < 3; arm++) {
+    const off = arm * 2 * Math.PI / 3;
+    let d = '';
+    for (let i = 0; i <= 60; i++) {
+      const t = i / 60 * 2.3 * Math.PI, r = 330 * Math.exp(-.42 * t);
+      const x = 512 + r * Math.cos(t + off), y = 512 + r * Math.sin(t + off);
+      d += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+    }
+    s += `<path d="${d}" fill="none" stroke="${INK}" stroke-opacity=".22" stroke-width="10" stroke-linecap="round"/>`;
+    [0, .55, 1.1, 1.65].forEach((t0, j) => {
+      const t = t0 * Math.PI, r = 330 * Math.exp(-.42 * t);
+      s += `<circle cx="${(512 + r * Math.cos(t + off)).toFixed(1)}" cy="${(512 + r * Math.sin(t + off)).toFixed(1)}" r="${[22, 17, 13, 10][j]}" fill="${ACC}" fill-opacity="${[1, .85, .7, .55][j]}"/>`;
+    });
+  }
+  return s + `<path d="${glint(512, 512, 70)}" fill="${ACC}"/>`;
+}
+
+// C 星座 V：星点连成 V
+function constellation() {
+  const p = [[296, 318], [398, 512], [512, 728], [626, 512], [728, 318]];
+  const line = p.map((q, i) => (i ? 'L' : 'M') + q.join(' ')).join('');
+  return `
+    <path d="${line}" fill="none" stroke="${INK}" stroke-opacity=".35" stroke-width="10" stroke-linejoin="round"/>
+    ${p.map((q, i) => i === 2 ? '' : `<circle cx="${q[0]}" cy="${q[1]}" r="${i % 4 === 0 ? 30 : 22}" fill="${INK}" fill-opacity="${i % 4 === 0 ? .95 : .7}"/>`).join('')}
+    <path d="${glint(512, 728, 96)}" fill="${ACC}"/>`;
+}
+
+// D 日食弧光：深色圆，一侧一道细月光弧
+function eclipse() {
+  const r = 250, a0 = -150 * Math.PI / 180, a1 = 10 * Math.PI / 180;
+  const pt = a => [512 + r * Math.cos(a), 512 + r * Math.sin(a)];
+  const [x0, y0] = pt(a0), [x1, y1] = pt(a1);
+  return `
+    <circle cx="512" cy="512" r="${r}" fill="#0b0a06" stroke="${INK}" stroke-opacity=".14" stroke-width="8"/>
+    <path d="M${x0} ${y0} A${r} ${r} 0 0 1 ${x1} ${y1}" fill="none" stroke="${ACC}" stroke-width="26" stroke-linecap="round"/>
+    <path d="${glint(x1, y1, 64)}" fill="${ACC}"/>`;
+}
+
+const LOGOS = [
+  ['A 真空罩', '抽干净了，罩子里只剩一颗星。也呼应窗口的玻璃。', jar],
+  ['B 星尘旋涡', '星尘沿着螺旋被吸进中心：吸尘器，也是星系。', swirl],
+  ['C 星座 V', '星点连成一个 V，像一个星座。最简单。', constellation],
+  ['D 日食弧光', '深色的圆，边上一道月光弧。最安静。', eclipse],
+];
+
+function icon(draw, size) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 1024 1024" class="${size > 200 ? 'big' : ''}" xmlns="http://www.w3.org/2000/svg">
+    <rect x="100" y="100" width="824" height="824" rx="185" fill="${TILE}" stroke="${INK}" stroke-opacity=".1" stroke-width="3"/>
+    <g transform="translate(512 512) scale(.8) translate(-512 -512)">${draw()}</g>
+  </svg>`;
+}
+
+document.getElementById('big').innerHTML = LOGOS.map(([name, why, draw]) => `
+  <div class="card">${icon(draw, 240)}<b>${name}</b><div class="why">${why}</div></div>`).join('');
+
+document.getElementById('docks').innerHTML = [['night', '夜色壁纸'], ['purple', '紫色壁纸'], ['light', '浅色壁纸']].map(([cls, tag]) => `
+  <div class="dock ${cls}"><span class="tag">${tag}</span>
+    ${LOGOS.map(([name, , draw]) => `<div class="one"><div class="sizes">${icon(draw, 128)}${icon(draw, 64)}${icon(draw, 32)}</div>${name}</div>`).join('')}
+  </div>`).join('');
+</script>
+</body>
+</html>

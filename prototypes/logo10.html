@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>Vacuum logo 草图 10</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; background:#dcdbe2; color:#1b1a20; font:14px/1.55 -apple-system, "PingFang SC", sans-serif; padding:36px 48px 90px; }
+  body.dark { background:#0b0a0e; color:#f3f1ea; }
+  h1 { font-size:22px; font-weight:600; margin:0 0 6px; }
+  .sub { opacity:.7; margin:0 0 8px; max-width:840px; }
+  .bgs { margin:0 0 10px; font-size:12.5px; } .bgs button { font:inherit; padding:3px 10px; border-radius:8px; border:1px solid currentColor; background:none; color:inherit; cursor:pointer; opacity:.7; }
+  h2 { font-size:15px; margin:30px 0 12px; }
+  .row { display:grid; grid-template-columns:repeat(3, minmax(220px, 280px)); gap:28px; }
+  .c { display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center; }
+  .c svg.big { width:190px; height:190px; filter:drop-shadow(0 14px 22px rgb(0 0 0 / .28)); }
+  .c .small { display:flex; gap:10px; align-items:flex-end; }
+  .c b { font-size:13.5px; }
+</style>
+</head>
+<body>
+<h1>Vacuum · 草图 10：App 里的石头 + 负形星星</h1>
+<p class="sub">石头的外形直接用 App 画石头的那段代码生成（多边形 → 圆角 → 同一道波浪 → 磨圆），所以和缓存页的石头是一家。星星挖在石头右下角，透出方块的底色。三种石头形状 × 三种 App 里的石头颜色，最后一行是几个小变化。</p>
+<div class="bgs">页面底色 <button onclick="document.body.classList.toggle('dark')">浅 / 深</button></div>
+<div id="out"></div>
+<script>
+// Stone map: caches as irregular stones pressed together, each with its exact
+// share of the area. The map is a slanted triangle: from a thin end below the
+// panel, up to a thin end at the top right. The sky between them is free space.
+// Pure geometry (no DOM).
+(function () {
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
+  function signed(p) {
+    let a = 0;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += p[j][0] * p[i][1] - p[i][0] * p[j][1];
+    return a / 2;
+  }
+  const area = (p) => Math.abs(signed(p));
+  function centroid(p) {
+    let x = 0, y = 0;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+      const c = p[j][0] * p[i][1] - p[i][0] * p[j][1];
+      x += (p[j][0] + p[i][0]) * c; y += (p[j][1] + p[i][1]) * c;
+    }
+    return [x / (6 * signed(p)), y / (6 * signed(p))];
+  }
+  // Point at share t (0..1) of the way along a line of points
+  function along(line, t) {
+    const L = line.slice(1).map((p, i) => dist(line[i], p));
+    let left = t * L.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < L.length; i++) {
+      if (left <= L[i] || i === L.length - 1) return mix(line[i], line[i + 1], Math.min(1, left / L[i]));
+      left -= L[i];
+    }
+  }
+
+  // The space for stones, and the sky above them. panel: its right and bottom edge
+  function room(W, H, panel) {
+    const M = 22, T = 16, R = W - M, B = H - M, { r, b } = panel;
+    return {
+      panel,
+      inner: [[R - 80, T], [r, b - 8], [M, b]],
+      outer: [[R, T], [R, B], [M, B]],
+      sky: [[r, T], [R - 110, T], [r, b - 40]],
+    };
+  }
+
+  // Weighted Voronoi. Biggest stones start in the middle, smaller ones towards
+  // both ends. nodes: [{ id, value }] biggest first. Selecting redraws the same
+  // stones; when some change, the others start from where they were, so they
+  // stay put. forget() makes the next layout start afresh.
+  let last = { key: '', cells: [], space: '', seeds: new Map() };
+  const forget = () => { last = { key: '', cells: [], space: '', seeds: new Map() }; };
+  function layout(nodes, space) {
+    if (!nodes.length) return [];
+    const where = JSON.stringify(space), key = where + nodes.map((n) => [n.id, n.value]);
+    if (key !== last.key) {
+      const known = where === last.space ? last.seeds : new Map(), values = nodes.map((n) => n.value);
+      const start = nodes.map((n) => known.get(n.id));
+      // From scratch: a few tries, keep the one without slivers
+      const tries = start.some(Boolean) ? [0] : [0, 0.37, 0.71];
+      const best = tries.map((t) => solve(values, space, start, t)).sort((a, b) => a.worst - b.worst)[0];
+      last = { key, space: where, cells: best.polys.map((p) => cell(p, space.panel)), seeds: new Map(nodes.map((n, i) => [n.id, best.S[i]])) };
+    }
+    return last.cells.map((c, i) => ({ ...nodes[i], ...c }));
+  }
+  // Long thin shapes score high
+  const thin = (p) => (p.length < 3 ? 1e6 : p.reduce((s, q, i) => s + dist(q, p[(i + 1) % p.length]), 0) ** 2 / area(p));
+
+  function solve(values, { inner, outer }, start, phase) {
+    const outline = [...outer, ...inner.slice().reverse()], total = values.reduce((a, b) => a + b, 0), full = area(outline);
+    const order = [];
+    values.forEach((_, i) => (i % 2 ? order.push(i) : order.unshift(i)));
+    const S = [];
+    let acc = 0;
+    order.forEach((i, k) => {
+      const u = (acc + values[i] / 2) / total, v = 0.12 + 0.76 * ((k * 0.618 + phase) % 1);
+      acc += values[i];
+      const [x, y] = mix(along(inner, u), along(outer, u), v);
+      S[i] = { x, y, w: 0, ...start[i], t: (values[i] / total) * full };
+    });
+    const cut = (gap) => S.map((s) => {
+      let p = outline;
+      for (const o of S) {
+        if (o === s || p.length < 3) continue;
+        const nx = 2 * (o.x - s.x), ny = 2 * (o.y - s.y), q = [];
+        const c = o.x ** 2 + o.y ** 2 - s.x ** 2 - s.y ** 2 + s.w - o.w - Math.hypot(nx, ny) * gap;
+        for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+          const a = nx * p[j][0] + ny * p[j][1] - c, b = nx * p[i][0] + ny * p[i][1] - c;
+          if ((a <= 0) !== (b <= 0)) q.push(mix(p[j], p[i], a / (a - b)));
+          if (b <= 0) q.push(p[i]);
+        }
+        p = q;
+      }
+      return p;
+    });
+    for (let k = 0; k < 300; k++) cut(0).forEach((p, i) => {
+      const s = S[i], a = p.length > 2 ? area(p) : 0;
+      if (a > 1 && k < 200) { const c = centroid(p); s.x = lerp(s.x, c[0], 0.5); s.y = lerp(s.y, c[1], 0.5); }
+      s.w += (s.t - a) * 0.2;
+    });
+    const polys = cut(1.5);
+    return { S, polys, worst: Math.max(...polys.map(thin)) };
+  }
+
+  // A drawable stone: its outline, its size, and the box its text goes in
+  function cell(poly, panel = { r: 0, b: 0 }) {
+    if (poly.length < 3 || area(poly) < 12) return { poly, shape: null, size: 0, x: 0, y: 0, w: 0, h: 0 };
+    const shape = rounded(poly);
+    return { poly, shape, size: Math.sqrt(area(shape)), ...textBox(shape, panel) };
+  }
+
+  // One shared wave over the whole map, so both sides of a seam curve the same way
+  const bend = ([x, y]) => [
+    x + Math.sin(y / 62 + 1.2) * 7 + Math.sin((x + y) / 53) * 2,
+    y + Math.sin(x / 68 + 0.5) * 7 + Math.sin((x - y) / 57) * 2,
+  ];
+  function rounded(p) {
+    const size = Math.sqrt(area(p)), r = Math.min(44, size * 0.34), out = [];
+    // A very short edge would leave a sharp tip: merge its two ends first
+    for (let i = 0; p.length > 4 && i < p.length;) {
+      const a = p[i], b = p[(i + 1) % p.length];
+      if (dist(a, b) < Math.min(20, size * 0.16)) { p = p.map((q) => (q === a ? mix(a, b, 0.5) : q)).filter((q) => q !== b); i = 0; } else i++;
+    }
+    const n = p.length, toward = (a, b) => mix(a, b, Math.min(r / (dist(a, b) || 1), 0.5));
+    for (let i = 0; i < n; i++) {
+      const cur = p[i], next = p[(i + 1) % n], a = toward(cur, p[(i + n - 1) % n]), b = toward(cur, next), e = toward(next, cur);
+      for (let k = 0; k <= 8; k++) out.push(mix(mix(a, cur, k / 8), mix(cur, b, k / 8), k / 8));
+      const steps = Math.ceil(dist(b, e) / 12);
+      for (let k = 1; k < steps; k++) out.push(mix(b, e, k / steps));
+    }
+    return soften(out.map(bend));
+  }
+  // Wear the corners down: evenly spaced points, each averaged with its neighbours
+  function soften(p) {
+    const N = 120, w = 5, L = p.map((q, i) => dist(q, p[(i + 1) % p.length])), total = L.reduce((a, b) => a + b, 0);
+    let q = [];
+    for (let i = 0, k = 0, acc = 0; i < N; i++) {
+      while (k < p.length - 1 && acc + L[k] < (i / N) * total) acc += L[k++];
+      q.push(mix(p[k], p[(k + 1) % p.length], L[k] ? ((i / N) * total - acc) / L[k] : 0));
+    }
+    for (let n = 0; n < 2; n++) {
+      q = q.map((_, i) => [0, 1].map((z) => {
+        let v = 0;
+        for (let k = -w; k <= w; k++) v += q[(i + k + N) % N][z];
+        return v / (2 * w + 1);
+      }));
+    }
+    return q;
+  }
+
+  // Where the text goes: wide, near the middle, and not under the panel.
+  // Two lines if they fit, else one.
+  function textBox(p, panel) {
+    const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]), c = centroid(p);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const span = (x, y) => {
+      let l = y < panel.b ? panel.r : -Infinity, r = Infinity, n = 0;
+      for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+        if ((p[i][1] > y) === (p[j][1] > y)) continue;
+        const X = p[i][0] + ((y - p[i][1]) * (p[j][0] - p[i][0])) / (p[j][1] - p[i][1]);
+        if (X <= x) { l = Math.max(l, X); n++; } else r = Math.min(r, X);
+      }
+      return n % 2 ? Math.min(x - l, r - x) : -1;
+    };
+    for (const [lines, h] of [[[-20, 0, 22], 46], [[-9, 9], 28]]) {
+      let best = null;
+      for (let i = 1; i < 16; i++) for (let j = 1; j < 16; j++) {
+        const x = lerp(x0, x1, i / 16), y = lerp(y0, y1, j / 16), w = 2 * Math.min(...lines.map((k) => span(x, y + k)));
+        const score = Math.min(w, 180) - Math.hypot(x - c[0], y - c[1]) * 1.1;
+        if (w > 40 && (!best || score > best.score)) best = { score, x: x - w / 2, y: y - h / 2, w, h };
+      }
+      if (best) return { x: best.x, y: best.y, w: best.w, h: best.h };
+    }
+    return { x: c[0], y: c[1], w: 0, h: 0 };
+  }
+
+  const stonePath = ({ shape }) => shape && 'M' + shape.map((q) => q.map((v) => v.toFixed(1)).join(' ')).join('L') + 'Z';
+
+  // Up to n points spread evenly inside a shape, outside the box `avoid`.
+  // Always in the same order, so adding points never moves the others.
+  function scatter(p, n, avoid) {
+    const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]), x0 = Math.min(...xs), y0 = Math.min(...ys);
+    const w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, out = [];
+    for (let i = 1; out.length < n && i < n * 12 + 200; i++) {
+      const x = x0 + ((i * 0.754877) % 1) * w, y = y0 + ((i * 0.56984) % 1) * h;
+      let inside = false;
+      for (let a = 0, b = p.length - 1; a < p.length; b = a++) {
+        if ((p[a][1] > y) !== (p[b][1] > y) && x < p[a][0] + ((y - p[a][1]) * (p[b][0] - p[a][0])) / (p[b][1] - p[a][1])) inside = !inside;
+      }
+      const hidden = avoid && x > avoid.x && x < avoid.x + avoid.w && y > avoid.y && y < avoid.y + avoid.h;
+      if (inside && !hidden) out.push([x, y]);
+    }
+    return out;
+  }
+
+  const Stones = { room, scatter, layout, forget, cell, stonePath, area };
+  if (typeof module === 'object') module.exports = Stones; else window.Stones = Stones;
+})();
+
+
+const M = '#ffe27d';
+let n = 0; const u = p => p + (++n); const f1 = v => (+v).toFixed(1);
+const lg = (id, stops, x1, y1, x2, y2) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${stops.map((c, i) => `<stop offset="${i / (stops.length - 1)}" stop-color="${c}"/>`).join('')}</linearGradient>`;
+const star = (x, y, r, k = .28) => { const q = r * k; return `M${x} ${y - r}C${x + q * .25} ${y - q} ${x + q} ${y - q * .25} ${x + r} ${y}C${x + q} ${y + q * .25} ${x + q * .25} ${y + q} ${x} ${y + r}C${x - q * .25} ${y + q} ${x - q} ${y + q * .25} ${x - r} ${y}C${x - q} ${y - q * .25} ${x - q * .25} ${y - q} ${x} ${y - r}Z`; };
+
+// Stone outlines made exactly the way the app makes them (Stones.cell: rounded corners,
+// the shared wave, worn down), from a few hand-picked polygons at the app's own scale.
+const POLYS = {
+  '五边': [[30, 80], [232, 26], [334, 168], [252, 322], [42, 284]],
+  '六边': [[40, 62], [204, 18], [318, 96], [330, 236], [214, 322], [58, 290], [8, 170]],
+  '宽石': [[14, 132], [150, 34], [306, 48], [348, 206], [262, 318], [86, 306]],
+};
+// Crisper variant: same polygon, smaller corner radius, light wave, barely worn
+function crisp(poly) {
+  const P = poly.map(([x, y]) => [x * 3, y * 3]), out = [], n = P.length, r = 120;
+  const mixp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], dd = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const toward = (a, b) => mixp(a, b, Math.min(r / dd(a, b), .45));
+  for (let i = 0; i < n; i++) {
+    const cur = P[i], prev = P[(i + n - 1) % n], next = P[(i + 1) % n], a = toward(cur, prev), b = toward(cur, next), e = toward(next, cur);
+    for (let k = 0; k <= 12; k++) out.push(mixp(mixp(a, cur, k / 12), mixp(cur, b, k / 12), k / 12));
+    const steps = Math.ceil(dd(b, e) / 10);
+    for (let k = 1; k < steps; k++) out.push(mixp(b, e, k / steps));
+  }
+  return out.map(([x, y]) => [x + Math.sin(y / 150 + 1.2) * 12, y + Math.sin(x / 160 + .5) * 12]);
+}
+function stoneOf(name, box = 560, sharp) {
+  const shape = sharp ? crisp(POLYS[name]) : Stones.cell(POLYS[name]).shape;
+  const xs = shape.map(p => p[0]), ys = shape.map(p => p[1]);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, s = box / Math.max(w, h);
+  const pts = shape.map(([x, y]) => [512 + (x - x0 - w / 2) * s, 512 + (y - y0 - h / 2) * s]);
+  return { d: 'M' + pts.map(p => p.map(f1).join(' ')).join('L') + 'Z', pts, box: [512 - w * s / 2, 512 - h * s / 2, w * s, h * s] };
+}
+// Star at the lower right, pulled in until it sits fully inside the stone with a margin
+function inside(pts, x, y) { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) if ((pts[i][1] > y) !== (pts[j][1] > y) && x < pts[i][0] + (y - pts[i][1]) * (pts[j][0] - pts[i][0]) / (pts[j][1] - pts[i][1])) c = !c; return c; }
+function starSpot(st, r, edge) {
+  const [x0, y0, w, h] = st.box, cx = x0 + w / 2, cy = y0 + h / 2;
+  for (let t = .9; t > .2; t -= .01) {
+    const x = cx + w / 2 * t * .78, y = cy + h / 2 * t * .78, m = r * (edge ? .35 : 1.5);
+    if ([[x + m, y], [x, y + m], [x + m * .7, y + m * .7], [x - m, y], [x, y - m]].every(([a, b]) => inside(st.pts, a, b))) return [x, y];
+  }
+  return [cx, cy];
+}
+
+// Fills: the app's own stone looks
+const FILLS = {
+  '月光（推荐清理那块）': (defs, b) => { const g = u('g'); defs.push(lg(g, ['#fff6cf', M, '#f3c45e'], b[0], b[1], b[0] + b[2], b[1] + b[3])); return `url(#${g})`; },
+  '夜紫到月光': (defs, b) => { const g = u('g'); defs.push(lg(g, ['#8f86ea', '#d4b3e6', M], b[0], b[1] + b[3], b[0] + b[2], b[1])); return `url(#${g})`; },
+  '玻璃（可以清理那块）': () => 'rgb(255 246 220 / .16)',
+};
+
+function tile(defs) {
+  const g = u('g'), f = u('f');
+  defs.push(lg(g, ['#1d1b16', '#0c0b08'], 0, 0, 0, 1024), `<filter id="${f}"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="7"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0"/></filter>`);
+  return `<rect width="1024" height="1024" fill="url(#${g})"/><rect width="1024" height="1024" filter="url(#${f})" opacity=".05"/>`;
+}
+function make(shape, fill, opts = {}) {
+  return () => {
+    const defs = [], st = stoneOf(shape, 560, opts.sharp), m = u('m');
+    const r = opts.r || 78, [sx, sy] = opts.edge ? starSpot(st, r, true) : starSpot(st, r);
+    defs.push(`<mask id="${m}"><rect width="1024" height="1024" fill="#fff"/><path d="${star(sx, sy, r, opts.k || .28)}" fill="#000"/></mask>`);
+    const body = tile(defs) + `<path d="${st.d}" fill="${FILLS[fill](defs, st.box)}" mask="url(#${m})"/>`;
+    return { defs: defs.join(''), body };
+  };
+}
+
+const ROWS = Object.keys(POLYS).map(shape => [shape + '（和 App 完全一样的磨圆）', Object.keys(FILLS).map(fill => [fill, make(shape, fill)])]);
+ROWS.push(['棱角更明显（同样的多边形，磨得少一点）', Object.keys(POLYS).map(shape => [shape + ' · 月光', make(shape, '月光（推荐清理那块）', { sharp: true })])]);
+ROWS.push(['棱角更明显 · 夜紫到月光', Object.keys(POLYS).map(shape => [shape, make(shape, '夜紫到月光', { sharp: true })])]);
+ROWS.push(['再变一下', [
+  ['星星大一点', make('六边', '月光（推荐清理那块）', { r: 104 })],
+  ['星星胖一点', make('五边', '夜紫到月光', { k: .4, r: 92 })],
+  ['星星贴着边，咬出一个口', make('宽石', '月光（推荐清理那块）', { edge: true, r: 92 })],
+]]);
+
+const icon = (f, size, cls = '') => { const m = f(), k = u('k'); return `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg"><defs>${m.defs}<clipPath id="${k}"><rect width="1024" height="1024" rx="230"/></clipPath></defs><g clip-path="url(#${k})">${m.body}<rect x="1.5" y="1.5" width="1021" height="1021" rx="229" fill="none" stroke="#fff" stroke-opacity=".07" stroke-width="3"/></g></svg>`; };
+document.getElementById('out').innerHTML = ROWS.map(([title, items]) => `<h2>${title}</h2><div class="row">${items.map(([name, f]) =>
+  `<div class="c">${icon(f, 190, 'big')}<div class="small">${icon(f, 64)}${icon(f, 32)}</div><b>${name}</b></div>`).join('')}</div>`).join('');
+</script>
+</body>
+</html>

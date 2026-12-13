@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><title>太空草图</title>
+<style>
+html,body{height:100%;margin:0}
+body{background:#030908;color:#f2fbf6;font:13px -apple-system,"PingFang SC",sans-serif;display:flex;flex-direction:column}
+label{padding:10px 16px;display:flex;gap:8px;align-items:center}
+#m{flex:1;min-height:0} svg{width:100%;max-height:100%;display:block;overflow:hidden}
+.v{font-family:ui-serif,"New York","Songti SC",serif;font-weight:300}
+</style></head><body>
+<label><input type="checkbox" id="o" checked> 轨道线</label><div id="m"></div>
+<script>
+const P='#c6efb0',Q='#d6f5a6',D='#13241d',L='#c9f58b',W='#f2fbf6',G='#9db3a9',K=2.125;
+const T=(x,y,s,t,c=W,a='start',w=400)=>`<text x="${x}" y="${y}" font-size="${s}" text-anchor="${a}" fill="${c}" font-weight="${w}">${t}</text>`;
+const V=(x,y,s,t,c)=>`<text class="v" x="${x}" y="${y}" font-size="${s}" text-anchor="middle" fill="${c}">${t}</text>`;
+// [outline, colour (0 = selected), name, size]
+const S=[['6,160 28,160 28,190 6,190',D],['32,160 62,157 64,190 32,190',P,'uv','482 MB'],['66,157 92,148 108,190 68,190',D,'Steam','436 MB'],['96,145 150,107 172,190 112,190',Q,'Cursor','1.5 GB'],['154,104 212,64 236,130 226,190 176,190',0,'npm','3.7 GB'],['230,190 240,130 314,118 314,190',D,'Chrome','3.5 GB'],['216,61 254,34 314,70 314,114 240,126',D,'Lark','1.8 GB'],['257,32 284,12 314,30 314,66',P,'pip','418 MB'],['287,10 296,5 314,5 314,26',D]];
+const mid=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+const rock=([s,f,n,z])=>{
+  const p=s.split(' ').map(q=>q.split(',').map(v=>v*K)),l=p.length;
+  const d=p.map((c,i)=>`${i?'L':'M'}${mid(c,p[(i+l-1)%l],.27)}Q${c} ${mid(c,p[(i+1)%l],.27)}`).join('')+'z';
+  const c=p.reduce((m,q)=>[m[0]+q[0]/l,m[1]+q[1]/l],[0,0]),k=f===D?W:f?'#0b2a1c':'#dcfab0';
+  return `<path d="${d}" fill="${f||'#0d1f16'}" stroke="${f===D?'#3a5348':f||L}"/>`+(n?V(c[0],c[1],14,n,k)+V(c[0],c[1]+14,10,z,k):'');
+};
+let st='',n=0;
+for(let i=1;n<165&&i<3000;i++){
+  const x=196+(i*.754877%1)*410,y=10+(i*.569840%1)*300;
+  if(y>323-(x-178)*.708-18||(x>232&&x<382&&y>44&&y<108))continue;
+  n++;st+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(.7+(i*.37%1)*.9).toFixed(2)}" fill="${n%41?W:L}" opacity="${n%41?(.35+(i*.53%1)*.6).toFixed(2):1}"/>`;
+}
+const row=(y,t,z,on)=>`<circle cx="21" cy="${y-4}" r="5" fill="${on?L:'none'}" stroke="${on?L:G}"/>`+T(34,y,11,t)+T(164,y,10,z,G,'end');
+m.innerHTML=`<svg viewBox="0 0 680 415"><g id="orb" fill="none" stroke="${L}" stroke-opacity=".2" stroke-width=".7">${[400,455,515,580].map(r=>`<circle cx="650" cy="440" r="${r}"/>`).join('')}</g><rect width="178" height="330" fill="#030908"/>${st}${S.map(rock).join('')}
+${T(14,44,34,'165',W,'start',200)}${T(76,44,13,'GB',G)}${T(14,62,10,'可用空间',G)}<rect x="14" y="76" width="150" height="3" fill="#2b463b"/><rect x="104" y="76" width="8" height="3" fill="${L}"/>
+${T(14,108,11,'推荐清理',G)}${T(164,108,10,'8.2 GB',G,'end')}${row(134,'npm','3.7 GB',1)}${row(160,'Cursor','1.5 GB')}${row(186,'openclaw','837 MB')}${row(212,'uv','482 MB')}${row(238,'Python pip','418 MB')}
+<rect x="14" y="268" width="150" height="30" rx="15" fill="${L}"/>${T(89,287,11,'清理 3.7 GB','#0b2a1c','middle',600)}
+${T(307,66,10,'可用',G,'middle')}${T(307,94,26,'165 GB',W,'middle',200)}</svg>`;
+o.onchange=()=>{orb.style.display=o.checked?'':'none'};
+</script></body></html>

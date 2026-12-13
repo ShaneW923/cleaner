@@ -1,0 +1,283 @@
+<!doctype html>
+<!-- lang="en": with zh, Chromium draws Latin letters in PingFang; with en, Latin uses SF and Chinese still falls back to PingFang -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>App 卸载草图 5</title>
+<link rel="stylesheet" href="app/style.css">
+<style>
+  /* Sketch only. Changes from sketch 4: refresh icon sits on the text line, ticks in one column on the left,
+     the App line's tick works (same as the app's), kind column only as wide as the longest kind,
+     a small arrow on the sort in use, and leftovers of removed apps as their own group at the bottom. */
+  :root { --mono: ui-monospace, "SF Mono", Menlo, monospace; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
+  /* The header (switch, counts, sort, search) stays put on a glass base; only the list scrolls, underneath it */
+  .page { position: relative; }
+  .head { position: absolute; top: 0; left: 0; right: 0; z-index: 10; padding: 0 28px; background: #0908054d; backdrop-filter: blur(18px) saturate(1.8); -webkit-backdrop-filter: blur(18px) saturate(1.8); border-bottom: 1px solid var(--glass-rim); }
+  .titlebar { display: flex; justify-content: center; padding: 0; height: 56px; }
+  .scroll { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -28px; padding: 0 28px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+  /* Glass, for floating controls only: see-through, blurred, a thin bright rim, no gradients */
+  :root { --glass: #ffffff0d; --glass-rim: #ffffff1f; --glass-hi: inset 0 1px 0 #ffffff26; --glass-blur: blur(24px) saturate(1.6); }
+  .glass { background: var(--glass); border: 1px solid var(--glass-rim); box-shadow: var(--glass-hi), 0 8px 28px #0007; backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); }
+  .modes { -webkit-app-region: no-drag; display: flex; gap: 2px; padding: 3px; border-radius: 99px; }
+  .modes button { border: 0; background: none; color: var(--muted); padding: 5px 18px; border-radius: 99px; font-size: 13px; transition: background .2s, color .2s; }
+  .modes button:hover { color: var(--ink); }
+  .modes button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .page { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 28px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-bottom: 12px; }
+  /* One line: big numbers, small words */
+  .top .big { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+  .top .num { font-size: 28px; font-weight: 300; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .top .unit { font-size: 14px; }
+  .top .total { color: var(--muted); font-size: 12px; margin-left: 10px; }
+  .top .refresh { margin-left: 8px; align-self: baseline; display: inline-flex; padding: 0 2px; }
+  /* The icon's bottom sits on the text baseline, like a letter */
+  .refresh svg { width: 13px; height: 13px; stroke: var(--muted); transform: translateY(1px); }
+  .refresh:hover svg { stroke: var(--ink); }
+  .refresh.spin svg { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: translateY(1px) rotate(360deg); } }
+  .tools { display: flex; align-items: center; gap: 16px; font-size: 12px; }
+  .tools .link.on { color: var(--ink); }
+  .tools .link { display: inline-flex; align-items: center; gap: 3px; }
+  .tools .arr { width: 9px; height: 9px; stroke: currentColor; transition: transform .2s; }
+  .tools .arr.up { transform: rotate(180deg); }
+    /* Search: an icon until clicked, then the box opens */
+  .find { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px; border-radius: 99px; border: 1px solid transparent; cursor: pointer; transition: border-color .2s; }
+  .find svg { width: 14px; height: 14px; flex: none; stroke: var(--muted); }
+  .find:hover svg { stroke: var(--ink); }
+  .find input { width: 0; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; outline: none; transition: width .25s ease; }
+  .find.open { border-color: var(--line-strong); padding: 0 10px; cursor: text; }
+  .find.open input { width: 140px; }
+  .list { padding: 6px 0 12px; }
+  .app { border-radius: 12px; }
+  .app.open { background: #ffffff08; }
+  .row { display: grid; grid-template-columns: 13px 32px 1fr auto; gap: 12px; align-items: center; padding: 9px 12px; border-radius: 12px; border-bottom: 0; cursor: pointer; }
+  .row:hover { background: var(--line); }
+  .row i { width: 32px; height: 32px; border-radius: 8px; background: var(--stone-2); display: grid; place-items: center; font-style: normal; color: var(--accent-ink); }
+  .row .name { font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .row .meta { color: var(--muted); font: 12px var(--mono); margin-top: 2px; }
+  .row .sum { color: var(--ink); font: 12px var(--mono); }
+  /* Looser file rows: about 28px each instead of 18px */
+  .files { padding: 2px 12px 12px; }
+  .file { display: grid; grid-template-columns: 13px var(--kw, 4em) 1fr auto; gap: 16px; align-items: center; padding: 6px 0; font-size: 13px; }
+  .file .k { font-weight: 500; }
+  .file .p { color: var(--muted); font: 12px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file .s { color: var(--muted); font: 12px var(--mono); }
+  .file.kept .k { color: var(--warn); }
+  .file.info .k, .file.info .p { color: #6f6957; font-weight: 400; }
+  /* App not ticked: its files are shown unticked and dim */
+  .app:not(.picked) .file:not(.info) .k, .app:not(.picked) .file .p, .app:not(.picked) .file .s { opacity: .5; }
+  .tag { position: relative; display: inline-block; padding: 0 7px; border-radius: 99px; font-size: 11px; line-height: 18px; background: var(--line); color: var(--ink); cursor: default; }
+  .tag.warn { background: var(--warn-bg); color: var(--warn); }
+  [data-tip] { position: relative; }
+  [data-tip]:hover::after { content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 6px); z-index: 5; width: max-content; max-width: 280px; padding: 7px 10px; border-radius: 10px; background: #1d1810; border: 1px solid var(--line-strong); color: var(--ink); font: 400 12px/1.45 -apple-system, "PingFang SC", sans-serif; white-space: normal; }
+  .k[data-tip] { cursor: default; text-decoration: underline dotted; text-underline-offset: 3px; }
+  .bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0 16px; border-top: 1px solid var(--line); min-height: 64px; }
+  .bar .left { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
+  .bar .total { color: var(--ink); font-size: 13px; }
+  .page .check { width: 13px; height: 13px; border-radius: 3px; border-width: 1.25px; }
+  .page .check:checked::after { width: 3px; height: 6px; margin-top: -1.5px; border-width: 0 1.75px 1.75px 0; }
+  /* Leftovers of removed apps: their own group under the apps */
+  .group { display: flex; align-items: baseline; gap: 10px; margin: 22px 12px 6px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; }
+  .group .sub { color: var(--muted); font: 12px var(--mono); }
+  .row i.gone { background: none; border: 1px dashed var(--line-strong); }
+  dialog.glass { background: #1c1810b3; }
+  [data-tip]:hover::after { background: #1d1810cc; backdrop-filter: var(--glass-blur); border-color: var(--glass-rim); box-shadow: var(--glass-hi); }
+  dialog p { margin: 0 0 4px; color: var(--muted); font-size: 12px; }
+  dialog .names { color: var(--ink); font-size: 13px; margin: 0 0 6px; }
+</style>
+</head>
+<body>
+<div class="page">
+<div class="head" id="head">
+<header class="titlebar">
+  <nav class="modes glass"><button>缓存清理</button><button class="on">卸载 App</button></nav>
+</header>
+  <div class="top">
+    <div class="big"><span class="num" id="num"></span><span class="unit">个 App</span><span class="total" id="tot"></span>
+      <button class="link refresh" id="refresh" aria-label="刷新"><svg viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M12.5 1.5v3h-3"/></svg></button></div>
+    <div class="tools">
+      <button class="link on" data-sort="size">大小</button>
+      <button class="link" data-sort="used">最近使用</button>
+      <button class="link" data-sort="name">名称</button>
+      <label class="find" id="find" aria-label="搜索"><svg viewBox="0 0 16 16" fill="none" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5"/></svg><input id="q" placeholder="搜索"></label>
+    </div>
+  </div>
+</div>
+  <div class="scroll" id="scroll">
+  <div class="list" id="list"></div>
+  </div>
+  <div class="bar" id="bar"></div>
+</div>
+<dialog id="quit" class="glass">
+  <h2>先退出这些 App，再卸载</h2>
+  <div class="names" id="quitNames"></div>
+  <p>没保存的内容会丢失。</p>
+  <div class="dialog-actions">
+    <button class="ghost" id="quitNo">取消</button>
+    <button class="primary" id="quitYes">退出并卸载</button>
+  </div>
+</dialog>
+<script>
+const MB = 1e6, GB = 1e9, L = '~/Library/', DAY = 864e5;
+const fmt = (b) => (b >= GB ? (b / GB).toFixed(1) + ' GB' : b >= MB ? Math.round(b / MB) + ' MB' : b >= 1e3 ? Math.round(b / 1e3) + ' KB' : '不到 1 KB');
+const TIPS = {
+  浏览器资料: '浏览记录、书签、密码和网站登录。默认保留',
+  游戏库: '你装的游戏和存档。默认保留',
+  沙盒数据: 'macOS 不让读取，这次不处理',
+  后台程序: 'App 装在系统里的程序',
+};
+const f = (k, p, bytes, on = true) => ({ k, p, bytes, on, tick: on });
+const APPS = [
+  { name: 'Claude', used: 0, app: 0.70 * GB, files: [f('数据', L + 'Application Support/Claude', 14.6 * GB), f('缓存', L + 'Caches/com.anthropic.claudefordesktop', 0.2 * MB), f('设置', L + 'Preferences/com.anthropic.claudefordesktop.plist', 4e3)] },
+  { name: 'Arc', used: 2, app: 0.93 * GB, files: [f('浏览器资料', L + 'Application Support/Arc', 8.1 * GB, false), f('缓存', L + 'HTTPStorages/company.thebrowser.Browser', 2.1 * MB), f('缓存', L + 'Caches/company.thebrowser.Browser', 0.4 * MB), f('设置', L + 'Preferences/company.thebrowser.Browser.plist', 30e3)] },
+  { name: 'Steam', used: 55, app: 11 * MB, files: [f('游戏库', L + 'Application Support/Steam', 73.6 * GB, false), f('设置', L + 'Preferences/com.valvesoftware.steam.plist', 2e3)] },
+  { name: 'Lark', used: 0, running: true, app: 1.88 * GB, files: [f('数据', L + 'Application Support/LarkShell', 5.4 * GB), f('缓存', L + 'Caches/com.electron.lark.helper', 4.3 * MB)] },
+  { name: '夸克网盘', used: null, app: 398 * MB, files: [f('缓存', L + 'HTTPStorages/com.alibaba.quark.clouddrive', 81.9e3), f('缓存', L + 'Caches/com.alibaba.quark.clouddrive', 81.9e3),
+    f('缓存', L + 'Caches/com.alibaba.quark.clouddrive.ShipIt', 12.3e3), f('设置', L + 'Preferences/com.alibaba.quark.clouddrive.helper.Renderer.plist', 4.1e3), f('设置', L + 'Preferences/com.alibaba.quark.clouddrive.plist', 4.1e3)] },
+  { name: 'Clash Verge', used: 10, app: 211 * MB, sandbox: L + 'Group Containers/io.github.clash-verge-rev.clash-verge-rev', files: [
+    f('数据', L + 'Application Support/io.github.clash-verge-rev.clash-verge-rev', 37.7 * MB), f('后台程序', '/Library/PrivilegedHelperTools/io.github.clash-verge-rev.clash-verge-rev.service.bundle', 4.1 * MB),
+    f('缓存', L + 'WebKit/io.github.clash-verge-rev.clash-verge-rev', 446e3), f('设置', L + 'Preferences/io.github.clash-verge-rev.clash-verge-rev.plist', 4.1e3)] },
+  { name: 'Keynote', used: 200, app: 570 * MB, sandbox: L + 'Containers/com.apple.iWork.Keynote', files: [] },
+];
+// Leftovers: the app is gone, these files are named after its bundle id. Nothing is ticked at first.
+const lf = (k, p, bytes) => ({ k, p, bytes, on: true, tick: true });
+const GONE = [
+  { name: 'Notion', id: 'notion.id', changed: 140, files: [lf('数据', L + 'Application Support/notion.id', 312 * MB), lf('缓存', L + 'Caches/notion.id', 41 * MB), lf('设置', L + 'Preferences/notion.id.plist', 3e3)] },
+  { name: 'uumac（netease）', id: 'com.netease.uumac', changed: 400, daemon: true, files: [lf('数据', L + 'Application Support/com.netease.uumac', 6.2 * MB), lf('日志', L + 'Logs/com.netease.uumac', 1.1 * MB)] },
+  { name: 'Figma', id: 'com.figma.desktop', changed: 12, recent: true, files: [lf('缓存', L + 'Caches/com.figma.Desktop', 88 * MB), lf('设置', L + 'Preferences/com.figma.Desktop.plist', 2e3)] },
+];
+for (const g of GONE) { g.gone = true; g.app = 0; }
+let sort = 'size', dir = 1, open = APPS.find((a) => a.name === '夸克网盘'), done = null;
+const picked = new Set();
+const el = (t, c, x) => Object.assign(document.createElement(t), c ? { className: c } : {}, x !== undefined ? { textContent: x } : {});
+const tipTag = (text, tip, warn) => { const t = el('span', 'tag' + (warn ? ' warn' : ''), text); t.dataset.tip = tip; return t; };
+const sumOf = (xs) => xs.reduce((s, x) => s + (x.bytes || 0), 0);
+const whole = (a) => a.app + sumOf(a.files);
+const moving = (a) => a.app + sumOf(a.files.filter((x) => x.tick));
+const usedText = (d) => (d === null ? '没有使用记录' : d === 0 ? '今天用过' : d < 30 ? `${d} 天前用过` : d < 365 ? `${Math.round(d / 30)} 个月前用过` : '一年多没用');
+const changedText = (d) => (d < 30 ? `${d} 天前改过` : d < 365 ? `${Math.round(d / 30)} 个月前改过` : '一年多没改过');
+const box = (on, fn) => Object.assign(el('input', 'check'), { type: 'checkbox', checked: on, onclick: (e) => e.stopPropagation(), onchange: fn });
+const pick = (a, on) => { on ? picked.add(a) : picked.delete(a); done = null; render(); };
+
+// Each sort has its natural first direction; clicking it again flips it.
+// The arrow points down for big → small, recent → old, and up for A → Z.
+const ORDER = {
+  size: { by: (x, y) => whole(y) - whole(x), arrow: 'down' },
+  used: { by: (x, y) => (x.used ?? x.changed ?? 1e9) - (y.used ?? y.changed ?? 1e9), arrow: 'down' },
+  name: { by: (x, y) => x.name.localeCompare(y.name, 'zh'), arrow: 'up' },
+};
+const ARR = '<svg class="arr" viewBox="0 0 10 10" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 1.5v7M2 5.5l3 3 3-3"/></svg>';
+function sortButtons() {
+  for (const s of document.querySelectorAll('[data-sort]')) {
+    const on = s.dataset.sort === sort;
+    s.classList.toggle('on', on);
+    s.innerHTML = s.dataset.label + (on ? ARR : '');
+    if (on) { const down = (ORDER[sort].arrow === 'down') === (dir === 1); s.querySelector('.arr').classList.toggle('up', !down); }
+  }
+}
+
+function render() {
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const by = (x, y) => dir * ORDER[sort].by(x, y);
+  const show = (xs) => xs.filter((a) => !q || a.name.toLowerCase().includes(q)).sort(by).map(appRow);
+  document.getElementById('num').textContent = APPS.length;
+  document.getElementById('tot').textContent = '共 ' + fmt(APPS.reduce((s, a) => s + whole(a), 0));
+  const rows = show(APPS), gone = show(GONE);
+  if (gone.length) {
+    const h = el('div', 'group');
+    h.append(el('span', '', '已卸载 App 的残留'), el('span', 'sub', `${GONE.length} 个 · ${fmt(sumOf(GONE.map((g) => ({ bytes: whole(g) }))))}`));
+    rows.push(h, ...gone);
+  }
+  document.getElementById('list').replaceChildren(...rows);
+  sortButtons();
+  bar();
+}
+function appRow(a) {
+  const isOpen = a === open, on = picked.has(a);
+  const wrap = el('div', 'app' + (isOpen ? ' open' : '') + (on ? ' picked' : '')), row = el('div', 'row');
+  const name = el('div', 'name'); name.append(el('span', '', a.name));
+  if (a.running) name.append(tipTag('运行中', '卸载时会先退出它，没保存的内容会丢失', true));
+  if (a.daemon) name.append(tipTag('留有后台程序', 'App 删了，它装的后台程序还留在系统里。删除需要管理员密码，点一下在访达中显示，由你手动删除', true));
+  if (a.recent) name.append(tipTag('最近有改动', '这些文件最近 30 天内还有改动，可能还在被别的程序使用。不确定的话先别删', true));
+  const mid = el('div'); mid.append(name, el('div', 'meta', `${fmt(whole(a))} · ${a.gone ? changedText(a.changed) : usedText(a.used)}`));
+  const icon = a.gone ? el('i', 'gone') : el('i', '', a.name[0]);
+  row.append(box(on, (e) => pick(a, e.target.checked)), icon, mid, el('div', 'sum', isOpen && on ? fmt(moving(a)) : ''));
+  row.onclick = () => { open = open === a ? null : a; render(); };
+  wrap.append(row);
+  if (isOpen) wrap.append(files(a, on));
+  return wrap;
+}
+function line(cls, b, k, p, s) {
+  const r = el('div', 'file ' + cls), kind = el('span', 'k', k);
+  if (TIPS[k]) kind.dataset.tip = TIPS[k];
+  r.append(b || el('span'), kind, el('span', 'p', p), el('span', 's', s));
+  return r;
+}
+// The App line's tick is the app's tick: either one picks or drops the app.
+// Files follow the app: unticked app → files show unticked; ticking a file ticks the app.
+function files(a, on) {
+  const out = el('div', 'files');
+  const kinds = [...a.files.map((x) => x.k), ...(a.gone ? [] : ['App']), ...(a.sandbox ? ['沙盒数据'] : [])];
+  out.style.setProperty('--kw', Math.max(...kinds.map((k) => (/^[\x00-\x7f]+$/.test(k) ? k.length * 0.62 : k.length))) + 'em');
+  if (!a.gone) out.append(line('', box(on, (e) => pick(a, e.target.checked)), 'App', `/Applications/${a.name}.app`, fmt(a.app)));
+  for (const x of a.files) {
+    out.append(line(x.on ? '' : 'kept', box(on && x.tick, (e) => {
+      if (!on) { picked.add(a); x.tick = true; done = null; } else x.tick = e.target.checked;
+      render();
+    }), x.k, x.p, fmt(x.bytes)));
+  }
+  if (a.sandbox) out.append(line('info', null, '沙盒数据', a.sandbox, ''));
+  return out;
+}
+function bar() {
+  const b = document.getElementById('bar'), left = el('div', 'left'), list = [...picked];
+  if (done) { left.append(...done); b.replaceChildren(left); return; }
+  const btn = el('button', 'primary', '卸载');
+  btn.disabled = !list.length;
+  if (list.length) {
+    const apps = list.filter((a) => !a.gone).length, gone = list.length - apps;
+    const what = [apps && `${apps} 个 App`, gone && `${gone} 份残留`].filter(Boolean).join('、');
+    left.append(el('span', 'total', `已选 ${what} · ${fmt(list.reduce((s, a) => s + moving(a), 0))}`));
+    const clear = el('button', 'link', '取消');
+    clear.onclick = () => { picked.clear(); render(); };
+    left.append(clear);
+    if (!apps) btn.textContent = '移到废纸篓';
+  }
+  btn.onclick = () => {
+    const quitting = list.filter((a) => a.running);
+    if (!quitting.length) return go(list, btn);
+    const d = document.getElementById('quit');
+    document.getElementById('quitNames').textContent = quitting.map((a) => a.name).join('、');
+    document.getElementById('quitNo').onclick = () => d.close();
+    document.getElementById('quitYes').onclick = () => { d.close(); go(list, btn); };
+    d.showModal();
+  };
+  b.replaceChildren(left, btn);
+}
+function go(list, btn) {
+  btn.disabled = true; btn.textContent = '正在移到废纸篓…';
+  setTimeout(() => {
+    const total = list.reduce((s, a) => s + moving(a), 0);
+    for (const a of list) { const xs = a.gone ? GONE : APPS; xs.splice(xs.indexOf(a), 1); }
+    done = [el('span', 'total', `已移到废纸篓 · ${fmt(total)}`)];
+    picked.clear(); open = null; render();
+  }, 900);
+}
+for (const s of document.querySelectorAll('[data-sort]')) {
+  s.dataset.label = s.textContent;
+  s.onclick = () => { dir = s.dataset.sort === sort ? -dir : 1; sort = s.dataset.sort; render(); };
+}
+document.getElementById('q').oninput = render;
+const fit = () => { document.getElementById('list').style.paddingTop = document.getElementById('head').offsetHeight + 6 + 'px'; };
+addEventListener('resize', fit); fit();
+const find = document.getElementById('find'), q = document.getElementById('q');
+find.onclick = () => { find.classList.add('open'); q.focus(); };
+q.onblur = () => { if (!q.value) find.classList.remove('open'); };
+q.onkeydown = (e) => { if (e.key === 'Escape') { q.value = ''; render(); q.blur(); } };
+const rf = document.getElementById('refresh');
+rf.onclick = () => { rf.classList.add('spin'); setTimeout(() => rf.classList.remove('spin'), 900); };
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+/* 方案 2: two roles, two colours.
+   Content (stones, the space bar, scan progress, a selected stone's edge) keeps moonlight yellow: --accent.
+   Controls (mode switch, checkboxes, 清理 / 卸载 and every other filled button, the scan moon)
+   are pearl: --control, the same soft linear gradient as the website's download buttons
+   (warm white → pale gold → blush → lavender). No colour clouds. A colour theme would later swap --accent only. */
+:root {
+  --control: #f4eee9; /* solid fallback, and the checkbox border */
+  --control-fill: linear-gradient(135deg, #fffcf1 0%, #fbf1d6 28%, #f4e2ea 64%, #e7e4f5 100%);
+  --control-ink: #221d22;
+}
+.modes button.on { background: var(--control-fill); color: var(--control-ink); }
+.check:checked, .check:indeterminate { border-color: transparent; background: var(--control-fill); }
+.check:indeterminate::after { background: var(--control-ink); }
+.check:checked::after { border-color: var(--control-ink); }
+.primary:not(:disabled) { background: var(--control-fill); color: var(--control-ink); }
+.big-scan { background: var(--control-fill); color: var(--control-ink); }

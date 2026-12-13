@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>Vacuum logo 草图 22</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; background:#dcdbe2; color:#1b1a20; font:14px/1.6 -apple-system, "PingFang SC", sans-serif; padding:36px 48px 90px; }
+  body.dark { background:#0b0a0e; color:#f3f1ea; }
+  h1 { font-size:22px; font-weight:600; margin:0 0 6px; }
+  .sub { opacity:.72; margin:0 0 8px; max-width:860px; }
+  .bgs { margin:0 0 26px; font-size:12.5px; } .bgs button { font:inherit; padding:3px 10px; border-radius:8px; border:1px solid currentColor; background:none; color:inherit; cursor:pointer; opacity:.7; }
+  .row { display:grid; grid-template-columns:repeat(2, minmax(300px, 400px)); gap:40px 32px; }
+  .c { display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center; }
+  .c svg.big { width:360px; height:360px; filter:drop-shadow(0 16px 26px rgb(0 0 0 / .3)); }
+  .c .small { display:flex; gap:12px; align-items:flex-end; }
+  .c b { font-size:14px; } .c span { opacity:.7; font-size:12.5px; max-width:260px; }
+</style>
+</head>
+<body>
+<h1>Vacuum · 草图 22 · A + 渐变底光</h1>
+<p class="sub">定 A 的星星。底板学参考的蓝色图标：上面亮、下面深的一层渐变，顶边一道细亮边，像一块有厚度的板子被光从上面照到。三档亮度。</p>
+<div class="bgs">页面底色 <button onclick="document.body.classList.toggle('dark')">浅 / 深</button></div>
+<div class="row" id="out"></div>
+<script>
+let n = 0; const u = p => p + (++n); const f1 = v => (+v).toFixed(1);
+const rad = d => d * Math.PI / 180;
+const lg = (id, stops, x1, y1, x2, y2) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</linearGradient>`;
+const rg = (id, stops, cx, cy, r) => `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${cx}" cy="${cy}" r="${r}">${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</radialGradient>`;
+const pathOf = pts => 'M' + pts.map(p => p.map(f1).join(' ')).join('L') + 'Z';
+
+// ── The stone: a superellipse (between circle and square, curvature always continuous),
+// each half its own size, sheared so the top and bottom run uphill, then turned a touch.
+function stone({ cx = 512, cy = 520, l = 282, r = 270, t = 262, b = 278, n = 3.3, shear = -.16, rot = -3 } = {}) {
+  const pts = [];
+  for (let i = 0; i < 360; i++) {
+    const a = i / 360 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+    let x = (c >= 0 ? r : l) * Math.sign(c) * Math.abs(c) ** (2 / n);
+    let y = (s >= 0 ? b : t) * Math.sign(s) * Math.abs(s) ** (2 / n);
+    y += shear * x;
+    const R = rad(rot);
+    pts.push([cx + x * Math.cos(R) - y * Math.sin(R), cy + x * Math.sin(R) + y * Math.cos(R)]);
+  }
+  return pathOf(pts);
+}
+
+// ── The star: four arms, sides gently concave, turned a few degrees.
+// The tips get rounded by a round-joined stroke of width `round` where it is cut.
+function star(cx, cy, r, rot = 8, k = .46) {
+  const q = r * k, D = i => [Math.cos(rad(rot + i * 90 - 90)), Math.sin(rad(rot + i * 90 - 90))];
+  const P = (i, s, j, t) => [cx + D(i)[0] * s + D(j)[0] * t, cy + D(i)[1] * s + D(j)[1] * t].map(f1).join(' ');
+  let d = `M${P(0, r, 1, 0)}`;
+  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; d += `C${P(i, q, j, q * .28)} ${P(j, q, i, q * .28)} ${P(j, r, i, 0)}`; }
+  return d + 'Z';
+}
+const tipOf = (cx, cy, r, rot, i) => [cx + Math.cos(rad(rot + i * 90 - 90)) * r, cy + Math.sin(rad(rot + i * 90 - 90)) * r];
+
+// ── The tail: a curved centre line (quadratic) from the star's tip out past the edge.
+// Its half-width grows smoothly from hair-thin to wide (ease-in), so both sides are arcs.
+function tail(A, C, E, w0, w1, from = 0, to = 1, ease = 2.3) {
+  const L = [], R = [], N = 80;
+  for (let i = 0; i <= N; i++) {
+    const t = from + (to - from) * i / N, mt = 1 - t;
+    const p = [mt * mt * A[0] + 2 * mt * t * C[0] + t * t * E[0], mt * mt * A[1] + 2 * mt * t * C[1] + t * t * E[1]];
+    const dv = [2 * mt * (C[0] - A[0]) + 2 * t * (E[0] - C[0]), 2 * mt * (C[1] - A[1]) + 2 * t * (E[1] - C[1])], m = Math.hypot(...dv);
+    const nv = [-dv[1] / m, dv[0] / m], w = w0 + (w1 - w0) * t ** ease;
+    L.push([p[0] + nv[0] * w, p[1] + nv[1] * w]); R.push([p[0] - nv[0] * w, p[1] - nv[1] * w]);
+  }
+  return pathOf([...L, ...R.reverse()]);
+}
+
+// ── Materials (adjacent hues only, one direction, a soft highlight top-left)
+const MAT = {
+  moon: defs => { const g = u('g'), h = u('h'), w = u('w'); defs.push(
+      lg(g, [[0, '#fff6d4'], [.45, '#ffe27d'], [1, '#f0b552']], 270, 250, 780, 800),
+      rg(h, [[0, '#fff', .55], [1, '#fff', 0]], 330, 300, 330),
+      rg(w, [[0, '#f29a5c', .35], [1, '#f29a5c', 0]], 760, 780, 300));
+    return `<rect width="1024" height="1024" fill="url(#${g})"/><rect width="1024" height="1024" fill="url(#${w})"/><rect width="1024" height="1024" fill="url(#${h})"/>`; },
+  pearl: defs => { const g = u('g'), a = u('a'), b = u('b'), c = u('c'); defs.push(
+      lg(g, [[0, '#ffffff'], [1, '#e6e3ee']], 280, 250, 760, 800),
+      rg(a, [[0, '#fff0b4', .9], [1, '#fff0b4', 0]], 320, 330, 260),
+      rg(b, [[0, '#cfe2ff', .9], [1, '#cfe2ff', 0]], 790, 440, 260),
+      rg(c, [[0, '#e6d3ff', .9], [1, '#e6d3ff', 0]], 430, 800, 280));
+    return `<rect width="1024" height="1024" fill="url(#${g})"/><rect width="1024" height="1024" fill="url(#${a})"/><rect width="1024" height="1024" fill="url(#${b})"/><rect width="1024" height="1024" fill="url(#${c})"/>`; },
+  dusk: defs => { const g = u('g'), h = u('h'); defs.push(
+      lg(g, [[0, '#ffe9a6'], [.5, '#e7c3e6'], [1, '#9b90ee']], 760, 250, 300, 800),
+      rg(h, [[0, '#fff', .45], [1, '#fff', 0]], 640, 300, 300));
+    return `<rect width="1024" height="1024" fill="url(#${g})"/><rect width="1024" height="1024" fill="url(#${h})"/>`; },
+};
+
+// ── Assemble: stone minus tail gets big soft fillets (blur + threshold); the star and the thin
+// first half of the tail are cut afterwards, sharp, so they keep their drawing.
+function design({ mat = 'moon', st = {}, S, r = 70, rot = 8, tipIndex = 2, C, E, w1 = 120, soft = 16 }) {
+  return () => {
+    const defs = [], m = u('m'), goo = u('goo');
+    const A = tipOf(S[0], S[1], r * .72, rot, tipIndex), w0 = r * .07;
+    const full = C ? tail(A, C, E, w0, w1) : '';
+    const neck = C ? tail(A, C, E, w0, w1, 0, .55) : '';
+    defs.push(`<filter id="${goo}" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="${soft}"/><feColorMatrix values="24 0 0 0 -11.5  0 24 0 0 -11.5  0 0 24 0 -11.5  0 0 0 1 0"/></filter>`,
+      `<mask id="${m}"><rect width="1024" height="1024" fill="#000"/>` +
+      `<g filter="url(#${goo})"><rect width="1024" height="1024" fill="#000"/><path d="${stone(st)}" fill="#fff"/>${full ? `<path d="${full}" fill="#000"/>` : ''}</g>` +
+      `<path d="${star(S[0], S[1], r, rot)}" fill="#000" stroke="#000" stroke-width="${r * .14}" stroke-linejoin="round"/>${neck ? `<path d="${neck}" fill="#000"/>` : ''}</mask>`);
+    const fill = MAT[mat](defs);
+    return { defs: defs.join(''), body: `<rect width="1024" height="1024" fill="#000"/><g mask="url(#${m})">${fill}</g>` };
+  };
+}
+
+// Version 5 was smooth because the star leans the same way the tail bends: its bottom tip already
+// points a little toward where the tail goes. Mirror it: star leans the other way, tail bends right.
+const mirror = ({ S, C, E, rot, ...o }) => ({ ...o, rot: -rot, S: [1024 - S[0], S[1]], C: [1024 - C[0], C[1]], E: [1024 - E[0], E[1]] });
+const LEFT = { S: [560, 500], r: 70, rot: 8, tipIndex: 2, C: [540, 700], E: [250, 900], w1: 118 };
+const RIGHT = mirror(LEFT);
+// same idea, the star a touch lower and smaller, tail a little shorter
+const RIGHT_LOW = mirror({ S: [552, 540], r: 62, rot: 10, tipIndex: 2, C: [534, 712], E: [270, 900], w1: 112 });
+
+// A glass star laid on the stone instead of cut out of it
+function glassStar({ mat = 'moon', S = [512, 512], r = 120, rot = 8, st = {} }) {
+  return () => {
+    const defs = [], c = u('c'), g = u('g'), e = u('e'), sh = u('sh');
+    const d = star(S[0], S[1], r, rot);
+    defs.push(`<clipPath id="${c}"><path d="${stone(st)}"/></clipPath>`,
+      lg(g, [[0, '#ffffff', .96], [.55, '#ffffff', .78], [1, '#ffffff', .5]], S[0] - r, S[1] - r, S[0] + r, S[1] + r),
+      lg(e, [[0, '#ffffff', 1], [.5, '#ffffff', .25], [1, '#ffffff', .7]], S[0] - r, S[1] - r, S[0] + r, S[1] + r),
+      `<filter id="${sh}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${r * .14}"/></filter>`);
+    const fill = MAT[mat](defs);
+    const body = `<rect width="1024" height="1024" fill="#000"/><g clip-path="url(#${c})">${fill}
+      <path d="${d}" fill="#8a5a10" opacity=".22" filter="url(#${sh})" transform="translate(${r * .06} ${r * .12})"/>
+      <path d="${d}" fill="url(#${g})" stroke="#fff" stroke-opacity=".0" stroke-width="${r * .1}" stroke-linejoin="round"/>
+      <path d="${d}" fill="none" stroke="url(#${e})" stroke-width="${r * .05}" stroke-linejoin="round"/></g>`;
+    return { defs: defs.join(''), body };
+  };
+}
+
+
+// One outline for "lower arm of the star + tail": a centre line starting at the star's centre,
+// leaving straight along the arm, then curving out. Half-width = smooth max of the arm's own
+// half-width (taken from the star's curve) and the tail's, so the waist has no corner.
+function cometTail(S, r, rot, tipIndex, Lc, E, w1, { k = .46, waist = .055, ease = 2.2, soft = .85 } = {}) {
+  const q = r * k, pad = r * .07;
+  const ARM = []; for (let i = 0; i <= 200; i++) { const t = i / 200, m = 1 - t;
+    ARM.push([3 * m * m * t * .28 * q + 3 * m * t * t * q + t ** 3 * r, m ** 3 * r + 3 * m * m * t * q + 3 * m * t * t * .28 * q]); }
+  const hArm = u => { if (u >= r) return u < r + pad ? pad * Math.sqrt(1 - ((u - r) / pad) ** 2) : 0;
+    for (let i = 1; i < ARM.length; i++) if (ARM[i][0] >= u) { const [a, b] = [ARM[i - 1], ARM[i]], f = (u - a[0]) / (b[0] - a[0] || 1); return a[1] + (b[1] - a[1]) * f + pad; } return pad; };
+  const ang = rad(rot + tipIndex * 90 - 90), dir = [Math.cos(ang), Math.sin(ang)];
+  const A = S, C = [S[0] + dir[0] * Lc, S[1] + dir[1] * Lc];
+  const pts = [], N = 600; let L = 0;
+  for (let i = 0; i <= N; i++) { const t = i / N, m = 1 - t;
+    const p = [m * m * A[0] + 2 * m * t * C[0] + t * t * E[0], m * m * A[1] + 2 * m * t * C[1] + t * t * E[1]];
+    const d = [2 * m * (C[0] - A[0]) + 2 * t * (E[0] - C[0]), 2 * m * (C[1] - A[1]) + 2 * t * (E[1] - C[1])];
+    if (i) L += Math.hypot(p[0] - pts[i - 1].p[0], p[1] - pts[i - 1].p[1]);
+    pts.push({ p, d, s: L }); }
+  // arm side down to s1, then one Hermite curve into the waist (flat), then the tail widens from the waist
+  const w0 = r * waist, s1 = r * .78, h1 = hArm(s1), m1 = (hArm(s1 + .5) - hArm(s1 - .5));
+  // long enough that the curve never dips below the waist (monotone Hermite: |m·D| ≤ 3·drop)
+  const sw = s1 + 3 * (h1 - w0) / Math.abs(m1) * soft;
+  const prof = s => { if (s <= s1) return hArm(s);
+    if (s <= sw) { const D = sw - s1, t = (s - s1) / D, t2 = t * t, t3 = t2 * t;
+      return (2 * t3 - 3 * t2 + 1) * h1 + (t3 - 2 * t2 + t) * D * m1 + (-2 * t3 + 3 * t2) * w0; }
+    return w0 + (w1 - w0) * ((s - sw) / (L - sw)) ** ease; };
+  const Lft = [], Rgt = [];
+  for (const { p, d, s } of pts) { if (s < r * .3) continue;
+    const h = prof(s), m = Math.hypot(...d), n = [-d[1] / m, d[0] / m];
+    Lft.push([p[0] + n[0] * h, p[1] + n[1] * h]); Rgt.push([p[0] - n[0] * h, p[1] - n[1] * h]); }
+  return pathOf([...Lft, ...Rgt.reverse()]);
+}
+function comet({ mat = 'pearl', st = {}, S = [464, 500], r = 70, rot = -8, tipIndex = 2, Lc = 200, E = [774, 900], w1 = 118, soft = 16, opt = {} }) {
+  return () => {
+    const defs = [], m = u('m'), goo = u('goo'), cut = u('cut'), T = cometTail(S, r, rot, tipIndex, Lc, E, w1, opt);
+    // the star's lower arm is drawn by the tail outline; keep only the star's other three arms
+    const a = rad(rot + tipIndex * 90 - 90), dv = [Math.cos(a), Math.sin(a)], nv = [-dv[1], dv[0]], B = [S[0] + dv[0] * r * .45, S[1] + dv[1] * r * .45];
+    const Q = (x, y) => [B[0] + nv[0] * x + dv[0] * y, B[1] + nv[1] * x + dv[1] * y];
+    defs.push(`<clipPath id="${cut}"><path d="${pathOf([Q(-2000, 0), Q(2000, 0), Q(2000, -2000), Q(-2000, -2000)])}"/></clipPath>`);
+    defs.push(`<filter id="${goo}" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="${soft}"/><feColorMatrix values="24 0 0 0 -11.5  0 24 0 0 -11.5  0 0 24 0 -11.5  0 0 0 1 0"/></filter>`,
+      `<mask id="${m}"><rect width="1024" height="1024" fill="#000"/>` +
+      `<g filter="url(#${goo})"><rect width="1024" height="1024" fill="#000"/><path d="${stone(st)}" fill="#fff"/><path d="${T}" fill="#000"/></g>` +
+      `<path d="${star(S[0], S[1], r, rot)}" fill="#000" stroke="#000" stroke-width="${r * .14}" stroke-linejoin="round" clip-path="url(#${cut})"/><path d="${T}" fill="#000"/></mask>`);
+    const fill = MAT[mat](defs);
+    return { defs: defs.join(''), body: `<rect width="1024" height="1024" fill="#000"/><g mask="url(#${m})">${fill}</g>` };
+  };
+}
+
+// The shape (stone with the comet cut out) as a mask, same geometry as sketch 17 C
+function shapeMask(defs, { S = [464, 500], r = 70, rot = -8, tipIndex = 2, Lc = 200, E = [774, 900], w1 = 118, soft = 16, opt = { waist: .08, soft: .75 } } = {}) {
+  const m = u('m'), goo = u('goo'), cut = u('cut'), T = cometTail(S, r, rot, tipIndex, Lc, E, w1, opt);
+  const a = rad(rot + tipIndex * 90 - 90), dv = [Math.cos(a), Math.sin(a)], nv = [-dv[1], dv[0]], B = [S[0] + dv[0] * r * .45, S[1] + dv[1] * r * .45];
+  const Q = (x, y) => [B[0] + nv[0] * x + dv[0] * y, B[1] + nv[1] * x + dv[1] * y];
+  defs.push(`<clipPath id="${cut}"><path d="${pathOf([Q(-2000, 0), Q(2000, 0), Q(2000, -2000), Q(-2000, -2000)])}"/></clipPath>`,
+    `<filter id="${goo}" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="${soft}"/><feColorMatrix values="24 0 0 0 -11.5  0 24 0 0 -11.5  0 0 24 0 -11.5  0 0 0 1 0"/></filter>`,
+    `<mask id="${m}"><rect width="1024" height="1024" fill="#000"/>` +
+    `<g filter="url(#${goo})"><rect width="1024" height="1024" fill="#000"/><path d="${stone({})}" fill="#fff"/><path d="${T}" fill="#000"/></g>` +
+    `<path d="${star(S[0], S[1], r, rot)}" fill="#000" stroke="#000" stroke-width="${r * .14}" stroke-linejoin="round" clip-path="url(#${cut})"/><path d="${T}" fill="#000"/></mask>`);
+  return m;
+}
+
+// Bevel: light from the top left. raised = the shape stands up from the tile; otherwise it is pressed in.
+// The star and tail are holes in the shape, so they automatically read the opposite way (pressed in).
+function bevel(defs, { raised = true, depth = 9, blur = 7, hi = .9, lo = .35, dark = '#000', drop = .35, dropBlur = 14 }) {
+  const f = u('bv'), s = raised ? 1 : -1;
+  defs.push(`<filter id="${f}" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="${blur}" result="bl"/>
+    <feOffset in="bl" dx="${depth * s}" dy="${depth * s}" result="a1"/><feComposite in="SourceAlpha" in2="a1" operator="out" result="e1"/>
+    <feFlood flood-color="#fff" flood-opacity="${hi}"/><feComposite in2="e1" operator="in" result="light"/>
+    <feOffset in="bl" dx="${-depth * s}" dy="${-depth * s}" result="a2"/><feComposite in="SourceAlpha" in2="a2" operator="out" result="e2"/>
+    <feFlood flood-color="${dark}" flood-opacity="${lo}"/><feComposite in2="e2" operator="in" result="shade"/>
+    <feGaussianBlur in="SourceAlpha" stdDeviation="${dropBlur}"/><feOffset dx="${depth * .6}" dy="${depth * 1.4}" result="d0"/>
+    <feFlood flood-color="${dark}" flood-opacity="${raised ? drop : 0}"/><feComposite in2="d0" operator="in" result="drop"/>
+    <feMerge><feMergeNode in="drop"/><feMergeNode in="SourceGraphic"/><feMergeNode in="shade"/><feMergeNode in="light"/></feMerge></filter>`);
+  return f;
+}
+const grain = (defs, a = .06) => { const g = u('gr'); defs.push(`<filter id="${g}"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ${a * 4} 0"/></filter>`); return `<rect width="1024" height="1024" filter="url(#${g})"/>`; };
+const tileGrad = (defs, c1, c2) => { const g = u('tg'); defs.push(lg(g, [[0, c1], [1, c2]], 0, 0, 0, 1024)); return `<rect width="1024" height="1024" fill="url(#${g})"/>`; };
+
+// tile: background; face: what the stone is made of; holes in the shape show the tile
+function emboss({ tile, face, bv, noise = 0 }) {
+  return () => {
+    const defs = [], m = shapeMask(defs), f = bevel(defs, bv);
+    const T = tile(defs), F = face(defs), N = noise ? grain(defs, noise) : '';
+    return { defs: defs.join(''), body: `${T}${N}<g filter="url(#${f})"><g mask="url(#${m})">${F}</g></g>` };
+  };
+}
+const solid = c => () => `<rect width="1024" height="1024" fill="${c}"/>`;
+
+const V = fn => () => { const defs = [], m = shapeMask(defs); const body = fn(defs, m); return { defs: defs.join(''), body }; };
+const RECT = f => `<rect width="1024" height="1024" fill="${f}"/>`;
+const blurF = (d, sd) => { const f = u('bl'); d.push(`<filter id="${f}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${sd}"/></filter>`); return f; };
+// soft glow along the inside of every edge, plus a soft drop shadow
+function innerGlow(d, { size = 22, color = '#ffc25a', op = .9, drop = '#b35a00', dropOp = .35 }) {
+  const f = u('ig'); d.push(`<filter id="${f}" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="${size}" result="b"/><feComposite in="SourceAlpha" in2="b" operator="out" result="band"/>
+    <feFlood flood-color="${color}" flood-opacity="${op}"/><feComposite in2="band" operator="in" result="glow"/>
+    <feGaussianBlur in="SourceAlpha" stdDeviation="26"/><feOffset dy="22" result="o"/><feFlood flood-color="${drop}" flood-opacity="${dropOp}"/><feComposite in2="o" operator="in" result="drop"/>
+    <feMerge><feMergeNode in="drop"/><feMergeNode in="SourceGraphic"/><feMergeNode in="glow"/></feMerge></filter>`); return f; }
+let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const S0 = [464, 500], SR = 70, SROT = -8;
+
+
+const MOON = '#ffe27d', CREAM = '#fffbea';
+const stars = (list, fill, extra = '') => list.map(([x, y, r, rot = 0]) => `<path d="${star(x, y, r, rot)}" fill="${fill}" ${extra}/>`).join('');
+const SKY = [[196, 206, 20], [852, 176, 13], [886, 716, 9], [150, 836, 11], [912, 420, 7], [118, 470, 6]];
+const BEHIND = [[640, 330, 16], [372, 664, 14], [690, 560, 11], [560, 760, 8], [320, 400, 9]];
+// glass: thin bright rim + a soft highlight along top edges
+function glassRim(d, { rim = .55, top = .4 } = {}) {
+  const f = u('gl'); d.push(`<filter id="${f}" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+    <feMorphology in="SourceAlpha" operator="erode" radius="3" result="e"/><feComposite in="SourceAlpha" in2="e" operator="out" result="r"/>
+    <feFlood flood-color="#fff" flood-opacity="${rim}"/><feComposite in2="r" operator="in" result="rim"/>
+    <feOffset in="SourceAlpha" dy="14" result="o"/><feComposite in="SourceAlpha" in2="o" operator="out" result="t"/><feGaussianBlur in="t" stdDeviation="4" result="tb"/>
+    <feFlood flood-color="#fff" flood-opacity="${top}"/><feComposite in2="tb" operator="in" result="top"/>
+    <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="top"/><feMergeNode in="rim"/></feMerge></filter>`); return f; }
+const tileRim = (d, a = .5) => { const r = u('r'); d.push(lg(r, [[0, '#fff', a], [.35, '#fff', 0]], 0, 0, 0, 1024)); return `<rect x="6" y="6" width="1012" height="1012" rx="224" fill="none" stroke="url(#${r})" stroke-width="12"/>`; };
+const NIGHT = d => tileGrad(d, '#241e12', '#0e0c07');
+
+
+function laser(sky, bg = NIGHT, extra = () => '') {
+  return V((d, m) => {
+    const bl = blurF(d, 80), b = bevel(d, { depth: 6, blur: 7, hi: .7, lo: .16, dark: '#5a4a20', drop: .5 });
+    const blobs = [['#ffe27d', 330, 760, 140], ['#e2c8ff', 560, 820, 130], ['#c7e0ff', 740, 620, 120], ['#ffe9a6', 420, 560, 90]];
+    const st = sky.map(([x, y, r0, rot, op, c = CREAM]) => { const r = Math.max(10, r0 * 1.35); return `<path d="${star(x, y, r, rot)}" fill="${c}" opacity="${op}" stroke="${c}" stroke-width="${r * .12}" stroke-linejoin="round"/>`; }).join('');
+    return `${bg(d)}${extra(d)}${grain(d, .03)}${st}<g filter="url(#${b})"><g mask="url(#${m})">${RECT(CREAM)}<g filter="url(#${bl})" opacity=".9">${blobs.map(([c, x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`).join('')}</g></g></g>`;
+  });
+}
+//                 x    y    r   rot  opacity
+const A_SKY = [[842, 218, 30, 10, .95], [902, 300, 11, -6, .7], [770, 152, 7, 20, .5], [150, 880, 9, 4, .45, MOON]];
+// lit plate: a vertical gradient (light from above) + a soft lighter area top-left
+const plate = (top, bottom, glow, ga) => d => { const g = u('pg'), h = u('ph');
+  d.push(lg(g, [[0, top], [1, bottom]], 0, 0, 0, 1024), rg(h, [[0, glow, ga], [1, glow, 0]], 300, 120, 820));
+  return `${RECT(`url(#${g})`)}${RECT(`url(#${h})`)}`; };
+const ITEMS = [
+  ['A 原来', '对照：平的暖黑底。', laser(A_SKY)],
+  ['B 轻', '上面稍亮的暖褐，往下沉到暖黑；顶边一道淡亮边。', laser(A_SKY, plate('#3a3020', '#0d0b07', '#6b5836', .35), d => tileRim(d, .22))],
+  ['C 中', '光更明显一点，左上角最亮。', laser(A_SKY, plate('#4a3c24', '#0b0906', '#8a7040', .45), d => tileRim(d, .3))],
+  ['D 偏紫的夜', '同样的打光，底色带一点夜紫，和镭射里的淡紫呼应。', laser(A_SKY, plate('#3b3350', '#0c0a12', '#6d5f8f', .4), d => tileRim(d, .28))],
+];
+
+const icon = (f, size, cls = '') => { const m = f(), k = u('k'); return `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg"><defs>${m.defs}<clipPath id="${k}"><rect width="1024" height="1024" rx="230"/></clipPath></defs><g clip-path="url(#${k})">${m.body}<rect x="1.5" y="1.5" width="1021" height="1021" rx="229" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="3"/></g></svg>`; };
+document.getElementById('out').innerHTML = ITEMS.map(([name, why, f]) =>
+  `<div class="c">${icon(f, 360, 'big')}<div class="small">${icon(f, 64)}${icon(f, 32)}</div><b>${name}</b><span>${why}</span></div>`).join('');
+</script>
+</body>
+</html>

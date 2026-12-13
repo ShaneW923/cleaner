@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>App 配色对比 · 月光黄 / 珍珠</title>
+<style>
+  :root { --ink: #fffbea; --muted: #aea791; --line: #ffffff14; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; color: var(--ink); font: 14px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+    background: radial-gradient(60% 50% at 30% 20%, #3a2a0c44, transparent), radial-gradient(60% 50% at 80% 90%, #1b2a4a44, transparent), #090805; }
+  .bar { display: flex; gap: 8px; justify-content: center; padding: 18px; }
+  .bar button { font: 13px inherit; font-family: inherit; color: var(--muted); background: none; border: 0; padding: 7px 16px; border-radius: 99px; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); }
+  .bar button.on { color: #1f1b26; background: linear-gradient(135deg, #fffcf1, #fbf1d6 28%, #f4e2ea 64%, #e7e4f5); box-shadow: none; }
+  /* The app window, scaled to fit like on the landing page */
+  .stage { margin: 0 auto 40px; width: calc(1180px * var(--s)); height: calc(760px * var(--s)); }
+  .win { width: 1180px; height: 760px; transform: scale(var(--s)); transform-origin: 0 0; position: relative; border-radius: 14px; overflow: hidden;
+    box-shadow: 0 0 0 1px #ffffff1a, 0 30px 80px #000c; background: #0c0a07d9; backdrop-filter: blur(60px); }
+  .win iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; }
+  .win iframe:not(.on) { visibility: hidden; }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <button data-k="yellow" class="on">现在 · 月光黄</button>
+    <button data-k="pearl">珍珠 · 暖夜</button>
+    <button data-k="violet">珍珠 · 紫夜</button>
+    <button data-k="plan2">方案 2 · 石头黄 + 控件珍珠白</button>
+    <button data-k="mix">珍珠 + 黄 · 同一家族</button>
+  </div>
+  <div class="stage"><div class="win">
+    <iframe data-k="yellow" class="on" src="pearl-app/index-yellow.html" title="月光黄"></iframe>
+    <iframe data-k="pearl" src="pearl-app/index-pearl.html" title="珍珠 · 暖夜"></iframe>
+    <iframe data-k="violet" src="pearl-app/index-violet.html" title="珍珠 · 紫夜"></iframe>
+    <iframe data-k="plan2" src="pearl-app/index-plan2.html" title="方案 2"></iframe>
+    <iframe data-k="mix" src="pearl-app/index-mix.html" title="珍珠 + 黄 · 同一家族"></iframe>
+  </div></div>
+<script>
+  // All of them stay loaded, so switching is instant; the same tab (缓存 / 卸载) is mirrored across them.
+  const frames = [...document.querySelectorAll('iframe')];
+  const stage = document.querySelector('.stage');
+  const setS = () => { const s = Math.min(1, (innerWidth - 48) / 1180, (innerHeight - 90) / 760); stage.style.setProperty('--s', s); stage.querySelector('.win').style.setProperty('--s', s); };
+  addEventListener('resize', setS); setS();
+  document.querySelectorAll('.bar button').forEach((b) => b.onclick = () => {
+    document.querySelectorAll('.bar button').forEach((x) => x.classList.toggle('on', x === b));
+    frames.forEach((f) => f.classList.toggle('on', f.dataset.k === b.dataset.k));
+  });
+  // Keyboard: 1 – 5
+  addEventListener('keydown', (e) => { const b = document.querySelectorAll('.bar button')[+e.key - 1]; if (b) b.click(); });
+</script>
+</body>
+</html>

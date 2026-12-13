@@ -1,0 +1,12 @@
+/* 珍珠 + 月光黄，同一家族: no colour clouds, everything flat.
+   Like the old yellow stones (each stone a different mix of deep and pale yellow), each
+   推荐清理 stone now sits somewhere between moonlight yellow and pearl white, so the two
+   colours spread evenly across the map. Yellow leads (every stone is at least 40% yellow); only the mode switch is flat pearl.
+   The 清理 button, scan moon, ticks, bars and the selected edge stay yellow. */
+:root {
+  --pearl-flat: #f4eee9;
+  --pearl-ink: #221d22;
+}
+.stone.recommend:not(.selected) path.body { fill: color-mix(in oklab, #f6d982 calc(40% + var(--tone) * .6), #f4eee9); }
+.stone.recommend text { fill: var(--pearl-ink); }
+.modes button.on { background: var(--pearl-flat); color: var(--pearl-ink); }

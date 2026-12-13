@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>整体形状方案</title>
+<style>
+/* One whole shape per idea, divided inside by size. The summary is a short card
+   in the top-left corner; the shape uses everything below and beside it. */
+:root { --bg: #fff; --ink: #0d2b1c; --card: #fff; --rec: #13804a; --rec-ink: #fff; --ok: #a3dcb4; --ok-ink: #0d2b1c; --keep: #dde8df; --keep-ink: #47604f; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; }
+body { margin: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); font: 13px/1.45 -apple-system, "SF Pro Text", "PingFang SC", system-ui, sans-serif; color: #0d2b1c; background: #fff; user-select: none; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+button:focus-visible { outline: 2px solid #13804a; outline-offset: 2px; }
+.bar { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 16px; border-bottom: 1px solid #0d2b1c1c; }
+.bar button { padding: 5px 12px; border-radius: 8px; color: #567064; }
+.bar button.on { background: #13804a; color: #fff; }
+.bar #reset { margin-left: auto; }
+
+/* overview */
+#all { overflow-y: auto; padding: 22px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px 20px; align-content: start; }
+#all button { text-align: left; padding: 0; }
+#all svg { display: block; width: 100%; border-radius: 14px; background: var(--bg); box-shadow: 0 0 0 1px #0d2b1c1c; transition: transform .7s var(--spring); pointer-events: none; }
+#all button:hover svg { transform: scale(1.02); }
+#all b { display: block; font-size: 15px; margin-top: 10px; }
+#all span { color: #567064; }
+
+/* one idea, full size */
+#stage { position: relative; background: var(--bg); color: var(--ink); overflow: hidden; }
+#stage > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+[hidden] { display: none !important; }
+#card { position: absolute; z-index: 1; left: 16px; top: 16px; width: 280px; padding: 16px; border-radius: 20px; background: var(--card); color: var(--ink); }
+.num { font-size: 42px; font-weight: 300; line-height: 1; letter-spacing: -.02em; }
+.num small { font-size: 17px; margin-left: 4px; }
+#cap { opacity: .75; margin: 4px 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lv { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 6px; margin: 0 -6px; width: calc(100% + 12px); border-radius: 8px; }
+.lv:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.lv i { width: 12px; height: 12px; border-radius: 4px; }
+.lv span { margin-left: auto; opacity: .75; }
+#clean { width: 100%; margin-top: 10px; padding: 9px; border-radius: 11px; background: var(--rec); color: var(--rec-ink); font-weight: 600; }
+#clean:disabled { opacity: .4; cursor: default; }
+
+.hit { fill: transparent; cursor: pointer; } .hit.locked { cursor: default; }
+/* Only the touched piece moves; its hit area stays put */
+.body { pointer-events: none; transform-origin: var(--o); transition: transform .75s var(--spring); }
+.body.hot { transform: var(--t); }
+.body .tick { opacity: 0; } .body.sel .tick { opacity: 1; }
+.tick circle { fill: #fff; } .tick path { fill: none; stroke: #13804a; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+@media (prefers-reduced-motion: reduce) { .body, #all svg { transition: none; } }
+</style>
+</head>
+<body>
+<nav class="bar" id="bar"></nav>
+<section id="all"></section>
+<main id="stage" hidden>
+  <div id="card">
+    <div class="num" id="num"></div><div id="cap"></div><div id="levels"></div><button id="clean"></button>
+  </div>
+</main>
+<script src="data.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const fmt = (b) => (b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.round(b / 1e6) + ' MB');
+const sum = (a) => a.reduce((s, d) => s + d.bytes, 0);
+const lerp = (a, b, t) => a + (b - a) * t, ease = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+const LEVEL = { recommend: '推荐清理', ok: '可以清理', keep: '不建议' }, KEY = { recommend: 'rec', ok: 'ok', keep: 'keep' };
+const TYPE = { installer: '安装包', download: '下载缓存', build: '编译缓存', log: '日志', web: '网页缓存', chat: '聊天缓存', runtime: '运行环境', image: '图片缓存' };
+const FREE = 143e9; // sample; the app has the real figure
+document.documentElement.style.setProperty('--spring', `linear(${Array.from({ length: 41 }, (_, i) => (i === 40 ? 1 : (1 - Math.exp(-6 * i / 40) * Math.cos(15 * i / 40)).toFixed(3))).join(',')})`);
+
+// ---------- data ----------
+const SAMPLE = [['npm', 3.7e9, 'download', 'recommend'], ['ChatGPT', 2.4e9, 'installer', 'recommend'], ['Google Chrome', 2.2e9, 'web', 'ok'], ['Arc', 1.7e9, 'web', 'ok'],
+  ['Lark', 1.4e9, 'chat', 'ok'], ['openclaw', 8.3e8, 'log', 'recommend'], ['uv', 4.8e8, 'download', 'recommend'], ['GeoServices', 3e8, 'system', 'keep']].map(([name, bytes, type, level]) => ({ name, bytes, type, level }));
+function load() {
+  const all = (window.PROTO_DATA || SAMPLE).filter((d) => d.bytes > 0).sort((a, b) => b.bytes - a.bytes);
+  const top = all.filter((d) => d.level !== 'keep').slice(0, 11), out = top.map((d) => ({ ...d, sub: TYPE[d.type] || '' }));
+  for (const level of Object.keys(LEVEL)) {
+    const part = all.filter((d) => d.level === level && !top.includes(d));
+    if (part.length) out.push({ name: level === 'keep' ? '系统缓存' : '其他', sub: `${part.length} 项`, bytes: sum(part), level });
+  }
+  // grouped, largest first inside each group
+  return Object.keys(LEVEL).flatMap((l) => out.filter((d) => d.level === l).sort((a, b) => b.bytes - a.bytes)).map((d, id) => ({ ...d, id }));
+}
+let items = load(), view = location.hash.slice(1), freed = 0;
+const selected = new Set(), of = (...l) => items.filter((d) => l.includes(d.level));
+
+// ---------- geometry ----------
+const areaOf = (p) => { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += p[j][0] * p[i][1] - p[i][0] * p[j][1]; return a / 2; };
+function centroid(p) {
+  let x = 0, y = 0, a = 0;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const c = p[j][0] * p[i][1] - p[i][0] * p[j][1]; a += c; x += (p[j][0] + p[i][0]) * c; y += (p[j][1] + p[i][1]) * c; }
+  return [x / (3 * a), y / (3 * a)];
+}
+const path = (p) => 'M' + p.map((q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L') + 'z';
+// Polygon with its corners rounded by up to r
+function soft(p, r) {
+  // a very short edge would leave a sharp tip: merge its two ends first
+  for (let i = 0; p.length > 4 && i < p.length;) {
+    const a = p[i], b = p[(i + 1) % p.length];
+    if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 38) { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; p = p.map((q) => (q === a ? m : q)).filter((q) => q !== b); i = 0; } else i++;
+  }
+  return p.map((c, i) => {
+    const go = (t) => { const L = Math.hypot(t[0] - c[0], t[1] - c[1]), k = Math.min(r / L, 0.5); return `${lerp(c[0], t[0], k).toFixed(1)} ${lerp(c[1], t[1], k).toFixed(1)}`; };
+    return `${i ? 'L' : 'M'}${go(p[(i + p.length - 1) % p.length])}Q${c[0].toFixed(1)} ${c[1].toFixed(1)} ${go(p[(i + 1) % p.length])}`;
+  }).join('') + 'z';
+}
+// x-crossings of a horizontal line, as the span around x
+function span(p, x, y) {
+  let l = -Infinity, r = Infinity, n = 0;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y)) {
+    const X = p[i][0] + ((y - p[i][1]) * (p[j][0] - p[i][0])) / (p[j][1] - p[i][1]);
+    if (X <= x) { l = Math.max(l, X); n++; } else r = Math.min(r, X);
+  }
+  return n % 2 ? [l, r] : null;
+}
+// Best spot for a two-line label: where a 34px-tall strip is widest
+function spot(p) {
+  const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const c = centroid(p); let best = null;
+  for (let i = 1; i < 18; i++) for (let j = 1; j < 18; j++) {
+    const x = lerp(x0, x1, i / 18), y = lerp(y0, y1, j / 18), s = [-22, 0, 32].map((k) => span(p, x, y + k));
+    if (s.some((q) => !q)) continue;
+    const w = 2 * Math.min(...s.map((q) => Math.min(x - q[0], q[1] - x)));
+    const score = Math.min(w, 190) - Math.hypot(x - c[0], y - c[1]) * 0.35;
+    if (!best || score > best.score) best = { x, y, w, score };
+  }
+  return best || { x: c[0], y: c[1], w: 0 };
+}
+// Cut a ribbon map(u, v) into pieces along u, each with its true share of the area
+function ribbon(list, map, v0 = 0, v1 = 1, n = 360, m = 10) {
+  const edge = (u) => Array.from({ length: m + 1 }, (_, k) => map(u, lerp(v0, v1, k / m)));
+  const cum = [0]; let prev = edge(0);
+  for (let i = 1; i <= n; i++) { const e = edge(i / n); cum.push(cum[i - 1] + Math.abs(areaOf([...prev, ...[...e].reverse()]))); prev = e; }
+  const total = sum(list); let acc = 0;
+  const at = (f) => { const t = f * cum[n]; let i = 1; while (i < n && cum[i] < t) i++; return (i - 1 + (t - cum[i - 1]) / (cum[i] - cum[i - 1] || 1)) / n; };
+  return list.map((d) => {
+    const a = at(acc / total), b = at((acc += d.bytes) / total), k = Math.max(4, Math.ceil((b - a) * 400));
+    const side = (v) => Array.from({ length: k - 1 }, (_, i) => map(lerp(a, b, (i + 1) / k), v));
+    return { d, poly: [...edge(a), ...side(v1), ...edge(b).reverse(), ...side(v0).reverse()], a, b };
+  });
+}
+// The L-shaped room around the card, as a band that bends round its corner
+function around(W, H, C) {
+  return (u, v) => {
+    const X = lerp(C.r, W - 18, v), Y = lerp(C.b, H - 18, v), r = lerp(20, Math.min(190, (H - C.b) * 0.6), v), a = 0.36, b = 0.6;
+    if (u < a) return [X, lerp(18, Y - r, u / a)];
+    if (u < b) { const t = ((u - a) / (b - a)) * Math.PI / 2; return [X - r + Math.cos(t) * r, Y - r + Math.sin(t) * r]; }
+    return [lerp(X - r, 18, (u - b) / (1 - b)), Y];
+  };
+}
+const ell = (W, H, C) => [[C.r, 18], [W - 18, 18], [W - 18, H - 18], [18, H - 18], [18, C.b], [C.r, C.b]];
+// Cells of exactly proportional area filling any outline (weighted Voronoi)
+function cells(list, outline, map, gap, lanes = [0.3, 0.72]) {
+  const T = Math.abs(areaOf(outline)), total = sum(list); let acc = 0;
+  const S = list.map((d, i) => { const u = (acc + d.bytes / 2) / total; acc += d.bytes; const [x, y] = map(u, lanes[i % 2], d); return { d, x, y, w: 0, t: (d.bytes / total) * T }; });
+  const cut = (g) => S.map((s) => {
+    let p = outline;
+    for (const o of S) {
+      if (o === s) continue;
+      const nx = 2 * (o.x - s.x), ny = 2 * (o.y - s.y), c = o.x ** 2 + o.y ** 2 - s.x ** 2 - s.y ** 2 + s.w - o.w - Math.hypot(nx, ny) * g, q = [];
+      for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+        const A = p[j], B = p[i], da = nx * A[0] + ny * A[1] - c, db = nx * B[0] + ny * B[1] - c;
+        if ((da <= 0) !== (db <= 0)) { const t = da / (da - db); q.push([lerp(A[0], B[0], t), lerp(A[1], B[1], t)]); }
+        if (db <= 0) q.push(B);
+      }
+      p = q; if (p.length < 3) break;
+    }
+    return p;
+  });
+  for (let k = 0; k < 260; k++) cut(0).forEach((p, i) => {
+    const s = S[i], a = p.length > 2 ? Math.abs(areaOf(p)) : 0;
+    if (a > 1 && k < 180) { const c = centroid(p); s.x = lerp(s.x, c[0], 0.6); s.y = lerp(s.y, c[1], 0.6); }
+    s.w += (s.t - a) * 0.22;
+  });
+  return cut(gap).map((poly, i) => ({ d: S[i].d, poly })).filter((c) => c.poly.length > 2);
+}
+
+// ---------- pieces ----------
+const pen = document.createElement('canvas').getContext('2d');
+function label(d, poly, scale = 1) {
+  const s = spot(poly), big = Math.max(12, Math.min(24, s.w / 8)) * scale, room = s.w - 14;
+  pen.font = `600 ${big}px -apple-system, "PingFang SC", sans-serif`;
+  let size = Math.max(12, big * Math.min(1, room / pen.measureText(d.name).width));
+  pen.font = `600 ${size}px -apple-system, "PingFang SC", sans-serif`;
+  const ok = pen.measureText(d.name).width <= room + 2, ink = `fill="var(--${KEY[d.level]}-ink)" text-anchor="middle"`;
+  const tick = `<g class="tick" transform="translate(${s.x},${s.y - (ok ? size + 14 : 0)})"><circle r="11"/><path d="M-4.5 .5l3 3 6-6.5"/></g>`;
+  return (ok ? `<text x="${s.x}" y="${s.y}" font-size="${size}" font-weight="600" ${ink}>${esc(d.name)}</text><text x="${s.x}" y="${s.y + Math.max(16, size * 0.95)}" font-size="${Math.max(12, size * 0.75)}" ${ink}>${fmt(d.bytes)}</text>` : '') + tick;
+}
+const tone = (d, k = 1) => `color-mix(in oklab, var(--${KEY[d.level]}), ${d.id % 2 ? '#0a4a2a' : '#fff'} ${(((d.id * 0.618) % 1) * 10 * k).toFixed(1)}%)`;
+function piece(d, poly, art, move, o) {
+  const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]), size = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  const c = o || centroid(poly);
+  return { hit: `<path class="hit${d.level === 'keep' ? ' locked' : ''}" data-id="${d.id}" d="${path(poly)}"/>`,
+    body: `<g class="body" data-b="${d.id}" style="--o:${c[0].toFixed(1)}px ${c[1].toFixed(1)}px;--t:${move || `scale(${(1 + 14 / size).toFixed(3)})`}">${art}</g>` };
+}
+const seam = (d, poly, w, k) => `<path d="${path(poly)}" style="fill:${tone(d, k)};stroke:var(--bg);stroke-width:${w};stroke-linejoin:round"/>`;
+
+// ---------- the ideas ----------
+const OLD = {
+  fern: { name: '蕨卷', note: '一条嫩蕨从左下伸出来，卷成一个圆',
+    css: '--bg:#0c3d2b;--card:#145238;--ink:#f0fae9;--rec:#a6dc5e;--rec-ink:#0c2f1f;--ok:#3f9a63;--ok-ink:#fff;--keep:#2a6a4b;--keep-ink:#e0f2e6',
+    draw(W, H, C) {
+      const R = Math.min(H / 2 - 34, (W - C.r) / 2 + 40), q = 0.43, b = -Math.log(q) / (2 * Math.PI), cx = W - R - 26, cy = H / 2 - 14, turns = 2 * Math.PI * 1.95, cutAt = 0.42;
+      const map = (u, v) => {
+        if (u < cutAt) {
+          const x = lerp(22, cx, u / cutAt), back = cx - x, drop = b * 130 * (1 - Math.exp(-back / 130)), tip = Math.sqrt(Math.min(1, (x - 18) / 60));
+          const mid = cy + (R * (1 + q)) / 2 + drop, half = ((R * (1 - q)) / 2 - 3) * tip;
+          return [x, mid + (v * 2 - 1) * half];
+        }
+        const th = ((u - cutAt) / (1 - cutAt)), an = turns * th, r = R * Math.exp(-b * an), a = Math.PI / 2 - an, rr = lerp(r * q + 6 * r / R, r, v);
+        return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr];
+      };
+      return { pieces: ribbon(items, map, 0, 1, 900).map(({ d, poly }) => piece(d, poly, seam(d, poly, 5) + label(d, poly))) };
+    } },
+  leaf: { name: '一片叶', note: '叶脉分割大小，一半推荐清理，一半可以清理',
+    css: '--bg:#e3f3c9;--card:#fbfff2;--ink:#12341f;--rec:#1c7f45;--rec-ink:#fff;--ok:#8cc957;--ok-ink:#12341f;--keep:#bfd9a0;--keep-ink:#2f4a2b',
+    draw(W, H, C) {
+      const A = [W * 0.06, H * 0.8], B = [W * 0.97, H * 0.2], L = Math.hypot(B[0] - A[0], B[1] - A[1]), dx = (B[0] - A[0]) / L, dy = (B[1] - A[1]) / L;
+      const axis = (t) => { const bow = Math.sin(t * Math.PI) * H * 0.045; return [lerp(A[0], B[0], t) - dy * bow, lerp(A[1], B[1], t) + dx * bow]; };
+      const shape = (t) => (t ** 0.5 * (1 - t) ** 0.72) / 0.418;
+      const up = of('ok', 'keep'), down = of('recommend'), su = sum(up) || 1, sd = sum(down) || 1;
+      // widest each half may be before it meets the card or the window's edge
+      const room = (side, hits) => { let w = H * 0.46; for (let t = 0.02; t < 0.99; t += 0.01) { const p = axis(t); while (w > 20 && hits(p[0] - dy * side * w * shape(t), p[1] + dx * side * w * shape(t))) w -= 2; } return w; };
+      const ru = room(-1, (x, y) => (x < C.r + 4 && y < C.b + 4) || y < 14 || x < 14), rd = room(1, (x, y) => y > H - 14 || x > W - 12);
+      const ratio = Math.max(0.6, Math.min(1.6, sd / su)), wu = Math.min(ru, rd / ratio), wd = wu * ratio;
+      const half = (side, w) => (k0, v) => { const u = (1 - Math.cos(k0 * Math.PI)) / 2, t = u + 0.62 * v * u * (1 - u), p = axis(t), k = side * v * w * shape(t); return [p[0] - dy * k, p[1] + dx * k]; };
+      const out = [[up, -1, wu], [down, 1, wd]].flatMap(([list, side, w]) => (list.length ? ribbon(list, half(side, w)) : []).map(({ d, poly }) =>
+        piece(d, poly, seam(d, poly, 4, 1.3) + label(d, poly), `translate(${(-dy * side * 12 + dx * 5).toFixed(1)}px,${(dx * side * 12 + dy * 5).toFixed(1)}px)`)));
+      const rib = Array.from({ length: 41 }, (_, i) => axis(i / 40)), tail = [A[0] - dx * 46 - 4, A[1] - dy * 46 + 10];
+      return { pieces: out, over: `<path d="M${tail}Q${A[0] - 8} ${A[1]} ${rib.join('L')}" fill="none" stroke="var(--rec)" stroke-width="9" stroke-linecap="round" pointer-events="none"/>` };
+    } },
+  hills: { name: '山峦', note: '越近越该清理，越远越不用管', fixed: true,
+    css: '--bg:#f1f8e4;--card:#ffffff;--ink:#0f3323;--rec:#0f6b45;--rec-ink:#fff;--ok:#79bd84;--ok-ink:#0b2b1b;--keep:#cfe5cb;--keep-ink:#3b5a45',
+    draw(W, H, C) {
+      const top = (x) => lerp(C.b + 22, H * 0.1, ease((x - C.r * 0.8) / (W * 0.42))) + Math.sin(x / 150 + 1) * 13, total = sum(items), n = 70;
+      let acc = 0; const F = [0, ...items.map((d) => (acc += d.bytes) / total)];
+      const line = (i) => Array.from({ length: n + 1 }, (_, k) => {
+        const x = (W * k) / n, full = H - top(x), thin = Math.min(F[i] - (F[i - 1] ?? 0), (F[i + 1] ?? F[i] + 1) - F[i]);
+        const wave = i ? Math.sin(x / (120 + (i % 4) * 34) + i * 2.1) * 0.42 + Math.sin(x / 310 + i * 1.3) * 0.5 : 0;
+        return [x, H - F[i] * full - wave * Math.min(34, (thin * full) / 2.1)];
+      });
+      const out = items.map((d, i) => {
+        const hi = line(i + 1), band = [...hi, ...line(i).reverse()], k = i / Math.max(1, items.length - 1);
+        const fill = `color-mix(in oklab, var(--${KEY[d.level]}), var(--bg) ${(of(d.level).indexOf(d) * 7).toFixed(0)}%)`;
+        return piece(d, band, `<path d="${path([...hi, [W, H + 30], [0, H + 30]])}" style="fill:${fill}"/>` + label(d, band), `translateY(-${k > 0.6 ? 8 : 11}px)`);
+      });
+      return { pieces: out.reverse() };
+    } },
+  moss: { name: '苔石', note: '软圆的石头挤在一起，被一层青苔整体包住',
+    css: '--bg:#ffffff;--card:#eef7e6;--ink:#123222;--shell:#cfe8b4;--rec:#1f8a50;--rec-ink:#fff;--ok:#f4fbe8;--ok-ink:#123222;--keep:#b3cf9c;--keep-ink:#28452f',
+    draw(W, H, C) {
+      const o = ell(W, H, C), inner = [[C.r + 12, 30], [W - 30, 30], [W - 30, H - 30], [30, H - 30], [30, C.b + 12], [C.r + 12, C.b + 12]];
+      return { under: `<path d="${soft(o, 64)}" fill="var(--shell)"/>`, pieces: cells(items, inner, around(W, H, C), 4.5).map(({ d, poly }) =>
+        piece(d, poly, `<path d="${soft(poly, 58)}" style="fill:${tone(d, 0.6)}"/>` + label(d, poly))) };
+    } },
+  jade: { name: '翡翠', note: '一整块切开的宝石，每一面的反光都不同',
+    css: '--bg:#04140e;--card:#0b2a1e;--ink:#e6fff1;--rec:#19b36b;--rec-ink:#03170d;--ok:#0c6a4a;--ok-ink:#eafff4;--keep:#123c2d;--keep-ink:#bfe3d1',
+    draw(W, H, C) {
+      const c = 46, o = [[C.r + c / 2, 18], [W - 18 - c, 18], [W - 18, 18 + c], [W - 18, H - 18 - c], [W - 18 - c, H - 18], [18 + c, H - 18], [18, H - 18 - c], [18, C.b + c / 2], [18 + c / 2, C.b], [C.r, C.b], [C.r, 18 + c / 2]];
+      return { pieces: cells(items, o, around(W, H, C), 1.2, [0.66, 0.36]).map(({ d, poly }) => {
+        const m = centroid(poly), size = Math.sqrt(Math.abs(areaOf(poly))), k = 1 - Math.min(0.3, 24 / size), table = poly.map((p) => [lerp(m[0], p[0], k), lerp(m[1], p[1], k)]);
+        const turn = Math.sign(areaOf(poly));
+        let art = '';
+        poly.forEach((p, i) => {
+          const j = (i + 1) % poly.length, e = [poly[j][0] - p[0], poly[j][1] - p[1]], L = Math.hypot(...e) || 1;
+          const light = ((e[1] * -0.55 - e[0] * -0.83) / L) * turn;   // facing up-left
+          const mix = `color-mix(in oklab, ${tone(d)}, ${light > 0 ? '#e9fff0' : '#00120a'} ${(Math.abs(light) * 48).toFixed(0)}%)`;
+          art += `<path d="${path([p, poly[j], table[j], table[i]])}" style="fill:${mix};stroke:${mix};stroke-width:.6"/>`;
+        });
+        return piece(d, poly, art + `<path d="${path(table)}" style="fill:${tone(d)}"/>` + label(d, table));
+      }) };
+    } },
+  hug: { name: '环抱', note: '三道绿弯绕过卡片，像跑道一样把它抱住',
+    css: '--bg:#f7fbe9;--card:#0f5a3a;--ink:#f4fbe8;--rec:#178a50;--rec-ink:#fff;--ok:#b9dd6c;--ok-ink:#15351f;--keep:#dde8c4;--keep-ink:#44583a',
+    draw(W, H, C) {
+      const map = around(W, H, C), rec = of('recommend'), rows = [of('ok', 'keep'), [], []];
+      [...rec].forEach((d) => (sum(rows[1]) * 1.25 <= sum(rows[2]) ? rows[1] : rows[2]).push(d));
+      const use = rows.filter((r) => r.length), total = sum(items), N = 120, cum = [0];
+      const loop = (v0, v1) => { const side = (v) => Array.from({ length: 61 }, (_, i) => map(i / 60, v)); return Math.abs(areaOf([...side(v0), ...side(v1).reverse()])); };
+      for (let i = 1; i <= N; i++) cum.push(cum[i - 1] + loop((i - 1) / N, i / N));
+      let acc = 0; const at = (f) => cum.findIndex((c) => c >= f * cum[N] - 1e-6) / N;
+      return { pieces: use.flatMap((list) => { const v0 = at(acc / total), v1 = at((acc += sum(list)) / total); return ribbon(list, map, v0, v1).map(({ d, poly }) => piece(d, poly, seam(d, poly, 7, 0.8) + label(d, poly))); }) };
+    } },
+};
+// ---------- round 3: soft stones + "how near it is says whether to clean it" ----------
+// Same spring, different answer: 推荐清理 jumps up, 可以清理 stirs, 不建议 sinks
+const MOVE = { recommend: 'translateY(-11px) scale(1.015)', ok: 'translateY(-4px)', keep: 'translateY(3px) scale(.97)' };
+function stone(d, poly, thick = 0, r = 54) {
+  const p = soft(poly, r);
+  return piece(d, poly, (thick ? `<path d="${p}" transform="translate(0,${thick})" style="fill:color-mix(in oklab, ${tone(d, 0.5)}, #05301d 42%)"/>` : '') + `<path d="${p}" style="fill:${tone(d, 0.5)}"/>` + label(d, poly), MOVE[d.level]);
+}
+// Move the border between two regions until their areas match the two groups
+function split(make) {
+  const near = of('recommend'), far = of('ok', 'keep'), share = sum(near) / (sum(items) || 1);
+  let lo = 0.04, hi = 0.96;
+  for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2, [a, b] = make(m).map((p) => Math.abs(areaOf(p))); if (a / (a + b) < share) lo = m; else hi = m; }
+  return { near, far, at: lo, regions: make(lo) };
+}
+// Seeds spread through a region; 不建议 starts at the far spot
+const spread = (box, far) => (u, v, d) => (d.level === 'keep' ? far : [lerp(box[0], box[2], u), lerp(box[1], box[3], v)]);
+const NEW = {
+  ridge: { name: '石丘', note: '近处的山丘是推荐清理，远处的淡下去，不用管',
+    css: '--bg:#f3f9ea;--card:#fff;--ink:#0f3323;--rec:#1d8650;--rec-ink:#fff;--ok:#d3ecc3;--ok-ink:#12341f;--keep:#eaf5df;--keep-ink:#4d6b52',
+    draw(W, H, C) {
+      const n = 22, xs = Array.from({ length: n + 1 }, (_, i) => i / n);
+      const top = (x) => lerp(C.b + 8, 26, ease((x - C.r + 10) / (W * 0.3))) + ease((x - C.r) / 200) * (Math.sin((x - C.r) / 130) * 10 + 8);
+      const mid = (x, f) => H - f * (H - top(x)) + Math.sin(x / 165 + 0.6) * 20;
+      const band = (a, b, p) => [...xs.map((t) => [lerp(p, W - p, t), a(lerp(p, W - p, t))]), ...xs.map((t) => [lerp(W - p, p, t), b(lerp(W - p, p, t))])];
+      const s = split((f) => [band((x) => mid(x, f) + 16, () => H - 20, 18), band((x) => top(x) + 16, (x) => mid(x, f) - 12, 18)]);
+      const hill = (f, fill) => `<path d="${path([...Array.from({ length: 161 }, (_, i) => [(W * i) / 160, f((W * i) / 160)]), [W, H + 20], [0, H + 20]])}" fill="${fill}"/>`;
+      const back = cells(s.far, s.regions[1], spread([60, H * 0.5, W - 60, H * 0.25], [W * 0.62, 50]), 4), front = cells(s.near, s.regions[0], spread([80, H * 0.72, W - 80, H * 0.9]), 5);
+      return { under: hill(top, '#a9d6a0') + hill((x) => mid(x, s.at), '#0f5738'), pieces: [...back.map((c) => stone(c.d, c.poly)), ...front.map((c) => stone(c.d, c.poly, 6))] };
+    } },
+  embrace: { name: '抱石', note: '离卡片越近越该清理，外圈可以放着',
+    css: '--bg:#fff;--card:#0f5738;--ink:#f1fae8;--rec:#1d8650;--rec-ink:#fff;--ok:#f3fae6;--ok-ink:#12341f;--keep:#b9d7a0;--keep-ink:#2c4a31',
+    draw(W, H, C) {
+      const map = around(W, H, C), side = (v) => Array.from({ length: 25 }, (_, i) => map(i / 24, v)), band = (a, b) => [...side(a), ...side(b).reverse()];
+      const s = split((f) => [band(0.026, f - 0.012), band(f + 0.022, 0.98)]);
+      const seeds = (v) => (u, _, d) => (d.level === 'keep' ? map(0.48, 0.97) : map(u, v));
+      const L = soft(ell(W, H, C), 64), clip = `e${W}x${H}`, fine = (v) => Array.from({ length: 201 }, (_, i) => map(i / 200, v));
+      return { under: `<clipPath id="${clip}"><path d="${L}"/></clipPath><path d="${L}" fill="#cfe8b4"/><path clip-path="url(#${clip})" d="${path([...fine(0), ...fine(s.at + 0.005).reverse()])}" fill="#0f5738" stroke="#0f5738" stroke-width="10"/>`,
+        pieces: [...cells(s.far, s.regions[1], seeds((s.at + 1) / 2), 4.5), ...cells(s.near, s.regions[0], seeds(s.at / 2), 4.5)].map((c) => stone(c.d, c.poly)) };
+    } },
+  loose: { name: '浮石', note: '浮在上面的随手拿走，陷进苔里的别动',
+    css: '--bg:#fff;--card:#eef7e1;--ink:#123222;--rec:#1d8650;--rec-ink:#fff;--ok:#9fd488;--ok-ink:#12341f;--keep:#b9d79b;--keep-ink:#4a6a41',
+    draw(W, H, C) {
+      const inner = [[C.r + 12, 30], [W - 30, 30], [W - 30, H - 36], [30, H - 36], [30, C.b + 12], [C.r + 12, C.b + 12]];
+      const all = cells(items, inner, around(W, H, C), 7).sort((a, b) => centroid(a.poly)[1] - centroid(b.poly)[1]);
+      return { under: `<path d="${soft(ell(W, H, C), 64)}" fill="#cbe5ad"/>`, pieces: all.map(({ d, poly }) => stone(d, poly, { recommend: 12, ok: 4, keep: -3 }[d.level])) };
+    } },
+  shore: { name: '岸边', note: '岸上的石头随手捡，水里的费点劲，深水别碰',
+    css: '--bg:#fff;--card:#eef6dc;--ink:#123222;--rec:#a9d957;--rec-ink:#15351f;--ok:#2d826a;--ok-ink:#fff;--keep:#0f4a3d;--keep-ink:#b9dfd1',
+    draw(W, H, C) {
+      const ys = Array.from({ length: 13 }, (_, i) => i / 12), X = (y, f) => lerp(C.r, W, f) + Math.sin(y / 115 + 0.4) * 30;
+      const coast = (f, off, y0 = 30, y1 = H - 30) => ys.map((t) => { const y = lerp(y0, y1, t); return [X(y, f) + off, y]; });
+      const s = split((f) => [[...coast(f, -16), [30, H - 30], [30, C.b + 12], [C.r + 12, C.b + 12], [C.r + 12, 30]], [...coast(f, 16), [W - 30, H - 30], [W - 30, 30]]]);
+      const x = X(H / 2, s.at), clip = `c${W}x${H}`, water = (off, fill) => `<path clip-path="url(#${clip})" d="${path([...coast(s.at, off, -10, H + 10), [W + 10, H + 10], [W + 10, -10]])}" fill="${fill}"/>`;
+      return { under: `<clipPath id="${clip}"><path d="${soft(ell(W, H, C), 64)}"/></clipPath><path d="${soft(ell(W, H, C), 64)}" fill="#e3f1c6"/>${water(-5, '#8fcdb0')}${water(5, '#17604f')}`,
+        pieces: [...cells(s.far, s.regions[1], spread([x + 60, H * 0.85, W - 70, H * 0.3], [W - 40, 40]), 5).map((c) => stone(c.d, c.poly)), ...cells(s.near, s.regions[0], spread([x - 80, H * 0.2, 80, H * 0.85]), 6).map((c) => stone(c.d, c.poly, 9))] };
+    } },
+};
+// This round first, then the three it grew from
+const { moss, hug, hills } = OLD, IDEAS = { ...NEW, moss, hug, hills };
+const render = (idea, W, H, C) => {
+  const r = items.length ? idea.draw(W, H, C) : { pieces: [] };
+  return `${r.under || ''}<g class="bodies">${r.pieces.map((p) => p.body).join('')}</g>${r.over || ''}<g>${r.pieces.map((p) => p.hit).join('')}</g>`;
+};
+
+// ---------- views ----------
+function show() {
+  const idea = IDEAS[view], one = !!idea;
+  $('all').hidden = one; $('stage').hidden = !one;
+  for (const b of $('bar').children) b.classList.toggle('on', (b.dataset.v || '') === (one ? view : '') && b.id !== 'reset');
+  if (!one) {
+    $('all').innerHTML = Object.entries(IDEAS).map(([k, i]) => `<button data-v="${k}"><svg viewBox="0 0 1180 715" style="${i.css}">${render(i, 1180, 715, { r: 310, b: 262 })}<rect x="16" y="16" width="280" height="232" rx="20" fill="var(--card)"/><text x="34" y="66" font-size="42" font-weight="300" fill="var(--ink)">143.0 GB</text></svg><b>${i.name}</b><span>${i.note}</span></button>`).join('');
+    return;
+  }
+  $('stage').style.cssText = idea.css; sync();
+  const W = $('stage').clientWidth, H = $('stage').clientHeight, c = $('card');
+  $('stage').querySelector(':scope > svg')?.remove();
+  $('stage').insertAdjacentHTML('beforeend', `<svg>${render(idea, W, H, { r: 16 + c.offsetWidth + 14, b: 16 + c.offsetHeight + 14 })}</svg>`);
+  sync();
+}
+let hot = null;
+function sync() {
+  const b = sum(items.filter((d) => selected.has(d.id))), h = items.find((d) => d.id === hot);
+  $('num').innerHTML = `${((FREE + freed + b) / 1e9).toFixed(1)}<small>GB</small>`;
+  $('cap').textContent = h ? `${h.name} ${h.sub} ${fmt(h.bytes)}` : b ? `清理后可用，多出 ${fmt(b)}` : '可用空间';
+  $('levels').innerHTML = Object.entries(LEVEL).map(([l, t]) => `<button class="lv" data-l="${l}"><i style="background:var(--${KEY[l]});box-shadow:0 0 0 1px color-mix(in srgb,currentColor 25%,transparent)"></i>${t}<span>${fmt(sum(of(l)))}</span></button>`).join('');
+  $('clean').textContent = b ? `清理 ${fmt(b)}` : '清理'; $('clean').disabled = !b;
+  for (const n of $('stage').querySelectorAll('.body')) n.classList.toggle('sel', selected.has(+n.dataset.b));
+}
+function touch(id) {
+  if (id === hot) return;
+  const old = $('stage').querySelector('.body.hot'); old?.classList.remove('hot'); hot = id;
+  const n = id === null ? null : $('stage').querySelector(`[data-b="${id}"]`);
+  if (n) {
+    // bring it above its neighbours first, then let the spring start
+    if (!IDEAS[view]?.fixed && n.nextSibling) { n.parentNode.append(n); n.getBoundingClientRect(); }
+    n.classList.add('hot');
+  }
+  $('cap').textContent = ''; const h = items.find((d) => d.id === id), b = sum(items.filter((d) => selected.has(d.id)));
+  $('cap').textContent = h ? `${h.name} ${h.sub} ${fmt(h.bytes)}` : b ? `清理后可用，多出 ${fmt(b)}` : '可用空间';
+}
+$('stage').addEventListener('pointerover', (e) => touch(e.target.dataset.id ? +e.target.dataset.id : null));
+$('stage').addEventListener('pointerleave', () => touch(null));
+$('stage').addEventListener('click', (e) => {
+  const id = e.target.dataset.id, l = e.target.closest('[data-l]')?.dataset.l;
+  const list = id ? items.filter((d) => d.id === +id) : l ? of(l) : [];
+  const can = list.filter((d) => d.level !== 'keep'), all = can.every((d) => selected.has(d.id));
+  for (const d of can) all ? selected.delete(d.id) : selected.add(d.id);
+  if (can.length) sync();
+});
+$('clean').onclick = () => { // demo only: nothing on disk is touched
+  freed += sum(items.filter((d) => selected.has(d.id))); items = items.filter((d) => !selected.has(d.id)); selected.clear(); hot = null; show();
+};
+$('bar').innerHTML = `<button data-v="">总览</button>${Object.entries(IDEAS).map(([k, i]) => `<button data-v="${k}">${i.name}</button>`).join('')}<button id="reset">重来</button>`;
+const go = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; view = b.dataset.v; hot = null; history.replaceState(null, '', '#' + view); show(); };
+$('bar').addEventListener('click', go); $('all').addEventListener('click', go);
+$('reset').onclick = () => { items = load(); selected.clear(); freed = 0; hot = null; show(); };
+addEventListener('resize', () => { if (IDEAS[view]) show(); });
+show();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>Vacuum logo 草图 9</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; background:#dcdbe2; color:#1b1a20; font:14px/1.55 -apple-system, "PingFang SC", sans-serif; padding:36px 48px 90px; }
+  body.dark { background:#0b0a0e; color:#f3f1ea; }
+  h1 { font-size:22px; font-weight:600; margin:0 0 6px; }
+  .sub { opacity:.7; margin:0 0 8px; max-width:840px; }
+  .bgs { margin:0 0 26px; font-size:12.5px; } .bgs button { font:inherit; padding:3px 10px; border-radius:8px; border:1px solid currentColor; background:none; color:inherit; cursor:pointer; opacity:.7; }
+  .row { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:34px 28px; }
+  .c { display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center; }
+  .c svg.big { width:200px; height:200px; filter:drop-shadow(0 14px 22px rgb(0 0 0 / .28)); }
+  .c .small { display:flex; gap:10px; align-items:flex-end; }
+  .c b { font-size:14px; } .c span { opacity:.7; font-size:12.5px; max-width:230px; }
+</style>
+</head>
+<body>
+<h1>Vacuum · 草图 9</h1>
+<p class="sub">按分析出来的规则重画，只出 8 个：形状用规整的几何（圆、椭圆、圆角方、规则波浪），不规则只靠一个刻意的动作（一个缺口、一点倾斜、一个偏心的洞）；主体只占方块一半多一点；渐变只用相邻的两三种颜色，顺着一个方向走；星星小而清楚，要么是挖出来的，要么在缺口里。</p>
+<div class="bgs">页面底色 <button onclick="document.body.classList.toggle('dark')">浅 / 深</button></div>
+<div class="row" id="out"></div>
+<script>
+const MOONY = '#ffe27d';
+let n = 0; const u = p => p + (++n); const f1 = v => (+v).toFixed(1);
+const lg = (id, stops, x1, y1, x2, y2) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${stops.map((c, i) => `<stop offset="${i / (stops.length - 1)}" stop-color="${c}"/>`).join('')}</linearGradient>`;
+// crisp four-point star with concave sides; k: 0.2 thin spikes … 0.45 fat
+const star = (x, y, r, k = .28) => { const q = r * k; return `M${x} ${y - r}C${x + q * .25} ${y - q} ${x + q} ${y - q * .25} ${x + r} ${y}C${x + q} ${y + q * .25} ${x + q * .25} ${y + q} ${x} ${y + r}C${x - q * .25} ${y + q} ${x - q} ${y + q * .25} ${x - r} ${y}C${x - q} ${y - q * .25} ${x - q * .25} ${y - q} ${x} ${y - r}Z`; };
+const circle = (x, y, r) => `M${x - r} ${y}A${r} ${r} 0 1 0 ${x + r} ${y}A${r} ${r} 0 1 0 ${x - r} ${y}Z`;
+const ellipse = (x, y, rx, ry, rot) => { const pts = []; for (let i = 0; i < 72; i++) { const a = i / 72 * Math.PI * 2, c = Math.cos(rot * Math.PI / 180), s = Math.sin(rot * Math.PI / 180), px = rx * Math.cos(a), py = ry * Math.sin(a); pts.push([x + px * c - py * s, y + px * s + py * c]); } return 'M' + pts.map(p => p.map(f1).join(' ')).join('L') + 'Z'; };
+// rounded rectangle, each corner its own radius, rotated: a stone that is still clearly designed
+function stone(x, y, w, h, [a, b, c, d], rot = 0) {
+  const k = .56, cx = x + w / 2, cy = y + h / 2, R = rot * Math.PI / 180;
+  const T = (px, py) => { const dx = px - cx, dy = py - cy; return f1(cx + dx * Math.cos(R) - dy * Math.sin(R)) + ' ' + f1(cy + dx * Math.sin(R) + dy * Math.cos(R)); };
+  return `M${T(x + a, y)}L${T(x + w - b, y)}C${T(x + w - b * (1 - k), y)} ${T(x + w, y + b * (1 - k))} ${T(x + w, y + b)}L${T(x + w, y + h - c)}C${T(x + w, y + h - c * (1 - k))} ${T(x + w - c * (1 - k), y + h)} ${T(x + w - c, y + h)}L${T(x + d, y + h)}C${T(x + d * (1 - k), y + h)} ${T(x, y + h - d * (1 - k))} ${T(x, y + h - d)}L${T(x, y + a)}C${T(x, y + a * (1 - k))} ${T(x + a * (1 - k), y)} ${T(x + a, y)}Z`;
+}
+const wavy = (cx, cy, R, amp, waves) => { let d = ''; for (let i = 0; i <= 360; i++) { const t = i / 360 * Math.PI * 2, r = R + amp * Math.cos(t * waves); d += (i ? 'L' : 'M') + f1(cx + r * Math.cos(t)) + ' ' + f1(cy + r * Math.sin(t)); } return d + 'Z'; };
+// colour helpers and a conic sweep (SVG has no conic gradient)
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, t) => '#' + hex(a).map((v, i) => Math.round(v + (hex(b)[i] - v) * t).toString(16).padStart(2, '0')).join('');
+function conic(cx, cy, R, stops, start = -90) {
+  const N = 180; let s = '';
+  for (let i = 0; i < N; i++) {
+    const t = i / N, seg = t * (stops.length - 1), j = Math.min(stops.length - 2, Math.floor(seg)), col = mix(stops[j], stops[j + 1], seg - j);
+    const a0 = (start + t * 360 - .6) * Math.PI / 180, a1 = (start + (t + 1 / N) * 360 + .6) * Math.PI / 180;
+    s += `<path d="M${cx} ${cy}L${f1(cx + R * Math.cos(a0))} ${f1(cy + R * Math.sin(a0))}L${f1(cx + R * Math.cos(a1))} ${f1(cy + R * Math.sin(a1))}Z" fill="${col}"/>`;
+  }
+  return s;
+}
+
+// Palettes: two adjacent hues each, never a rainbow
+const DUSK = ['#6d68dc', '#a58ee8', '#e3a9dc'];   // blue-violet → lilac → pink, like the donut reference
+const MOON = ['#8f86ea', '#d7b3e6', '#ffe27d'];   // night lilac → moonlight
+const DUSK_STAR = '#e8a8dd', MOON_STAR = MOONY;
+
+// Tile: charcoal, a faint top-lit gradient, fine grain
+function tile(defs, top = '#24232b', bot = '#141319') {
+  const g = u('g'), f = u('f');
+  defs.push(lg(g, [top, bot], 0, 0, 0, 1024), `<filter id="${f}"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="7"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0"/></filter>`);
+  return `<rect width="1024" height="1024" fill="url(#${g})"/><rect width="1024" height="1024" filter="url(#${f})" opacity=".06"/>`;
+}
+
+// 1 & 2: the vacuum ring — a ring with an off-centre tilted hole, bitten at the top right where a star sits
+function ring(pal, starCol) {
+  return () => {
+    const defs = [], g = u('g'), m = u('m');
+    const O = [500, 548], R = 262, S = [748, 296];
+    defs.push(lg(g, pal, 300, 760, 740, 330), `<mask id="${m}"><rect width="1024" height="1024" fill="#fff"/><path d="${ellipse(548, 506, 122, 86, -36)}" fill="#000"/><circle cx="${S[0]}" cy="${S[1]}" r="128" fill="#000"/></mask>`);
+    const body = tile(defs) + `<path d="${circle(O[0], O[1], R)}" fill="url(#${g})" mask="url(#${m})"/><path d="${star(S[0], S[1], 74)}" fill="${starCol}"/>`;
+    return { defs: defs.join(''), body };
+  };
+}
+// 3 & 4: your stone — a rounded square, each corner a little different, tipped a few degrees, the top-right corner bitten for the star
+function stoneBite(pal, starCol, hole) {
+  return () => {
+    const defs = [], g = u('g'), m = u('m');
+    const S = [752, 290];
+    defs.push(lg(g, pal, 290, 780, 740, 320), `<mask id="${m}"><rect width="1024" height="1024" fill="#fff"/><circle cx="${S[0]}" cy="${S[1]}" r="132" fill="#000"/>${hole ? `<path d="${stone(440, 470, 150, 138, [64, 58, 70, 60], -6)}" fill="#000"/>` : ''}</mask>`);
+    const body = tile(defs) + `<path d="${stone(268, 304, 480, 466, [196, 150, 214, 176], -5)}" fill="url(#${g})" mask="url(#${m})"/><path d="${star(S[0], S[1], 74)}" fill="${starCol}"/>`;
+    return { defs: defs.join(''), body };
+  };
+}
+// 5: the glowing hollow, like the A reference but round: a black hole with light around it
+function hollow() {
+  const defs = [], c = u('c'), b = u('b'), r = u('r');
+  defs.push(`<clipPath id="${c}"><path d="${circle(512, 512, 288)}"/></clipPath><filter id="${b}"><feGaussianBlur stdDeviation="10"/></filter>`,
+    `<radialGradient id="${r}" cx="512" cy="512" r="288" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#000"/><stop offset=".46" stop-color="#000"/><stop offset=".64" stop-color="#000" stop-opacity=".55"/><stop offset=".8" stop-color="#000" stop-opacity="0"/></radialGradient>`);
+  const body = `<rect width="1024" height="1024" fill="#000"/><g clip-path="url(#${c})"><g filter="url(#${b})">${conic(512, 512, 320, ['#ffe27d', '#f6b37a', '#c9a6f2', '#8f86ea', '#b9a6ff', '#ffe27d'], -120)}</g><rect width="1024" height="1024" fill="url(#${r})"/></g>
+    <path d="${star(512, 512, 92, .24)}" fill="#fff"/>`;
+  return { defs: defs.join(''), body };
+}
+// 6: pinwheel moon — a disc cut into four by a star and four curved gaps, each piece its own foil
+function pinwheel() {
+  const defs = [], m = u('m'), cx = 512, cy = 512, R = 290, sr = 140;
+  const cols = [[MOONY, '#efa65a'], ['#f4f0ff', '#cfc8e4'], ['#d8c6ff', '#8f7be8'], ['#fff4dc', '#e6d2f2']];
+  let gaps = `<path d="${star(cx, cy, sr, .3)}" fill="#000" stroke="#000" stroke-width="30" stroke-linejoin="round"/>`;
+  for (let i = 0; i < 4; i++) {
+    const a = (i * 90 - 90) * Math.PI / 180, b = a + 30 * Math.PI / 180, mid = a + 6 * Math.PI / 180;
+    gaps += `<path d="M${f1(cx + Math.cos(a) * sr * .95)} ${f1(cy + Math.sin(a) * sr * .95)}Q${f1(cx + Math.cos(mid) * 230)} ${f1(cy + Math.sin(mid) * 230)} ${f1(cx + Math.cos(b) * 400)} ${f1(cy + Math.sin(b) * 400)}" fill="none" stroke="#000" stroke-width="30" stroke-linecap="round"/>`;
+  }
+  defs.push(`<mask id="${m}"><rect width="1024" height="1024" fill="#fff"/>${gaps}</mask>`);
+  const wedges = cols.map((c, i) => { const id = u('p'), a0 = (i * 90 - 90 + 20) * Math.PI / 180, a1 = a0 + Math.PI / 2, P = a => [cx + Math.cos(a) * 700, cy + Math.sin(a) * 700]; defs.push(lg(id, c, ...P(a0), ...P(a1))); return `<path d="M${cx} ${cy}L${P(a0).map(f1).join(' ')}L${P(a1).map(f1).join(' ')}Z" fill="url(#${id})"/>`; }).join('');
+  const c = u('c'); defs.push(`<clipPath id="${c}"><path d="${circle(cx, cy, R)}"/></clipPath>`);
+  return { defs: defs.join(''), body: `<rect width="1024" height="1024" fill="#000"/><g clip-path="url(#${c})" mask="url(#${m})">${wedges}</g>` };
+}
+// 7: a geometric V, two rounded slabs, with the star sitting in the notch
+function vee() {
+  const defs = [], g = u('g');
+  defs.push(lg(g, ['#ffe27d', '#d7b3e6', '#8f86ea'], 512, 250, 512, 790));
+  const body = tile(defs) + `<path d="M318 300L512 744L706 300" fill="none" stroke="url(#${g})" stroke-width="176" stroke-linecap="round" stroke-linejoin="round"/><path d="${star(512, 312, 70)}" fill="${MOONY}"/>`;
+  return { defs: defs.join(''), body };
+}
+// 8: a wavy badge with a star knocked out of it
+function badge() {
+  const defs = [], g = u('g'), h = u('h'), m = u('m');
+  defs.push(lg(g, ['#8f86ea', '#c7a9ec', '#ffd98a'], 270, 780, 760, 260), `<radialGradient id="${h}" cx="420" cy="380" r="300" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>`,
+    `<mask id="${m}"><rect width="1024" height="1024" fill="#fff"/><path d="${star(512, 512, 150, .3)}" fill="#000"/></mask>`);
+  const body = tile(defs) + `<g mask="url(#${m})"><path d="${wavy(512, 512, 286, 15, 9)}" fill="url(#${g})"/><path d="${wavy(512, 512, 286, 15, 9)}" fill="url(#${h})"/></g>`;
+  return { defs: defs.join(''), body };
+}
+
+const ITEMS = [
+  ['1 真空环 · 暮色', '圆环里一个偏心、倾斜的洞，像一个被抽空的空间；右上角咬掉一口，星星在缺口里。照第二张参考的结构。', ring(DUSK, DUSK_STAR)],
+  ['2 真空环 · 月光', '同一个形状，换成夜紫到月光黄，星星是月光色。', ring(MOON, MOON_STAR)],
+  ['3 凹角石头 · 月光', '你的想法：圆角方石头，四个角圆得不一样、微微倾斜，右上角凹进去放星星。', stoneBite(MOON, MOON_STAR, false)],
+  ['4 凹角石头 · 挖空', '同上，石头中间再挖一个小石头形的洞。', stoneBite(DUSK, DUSK_STAR, true)],
+  ['5 发光黑洞', '照第一张参考的做法，但用圆：一圈光沿着圆流动，往里沉进黑色，正中一颗白星。', hollow],
+  ['6 四瓣月', '一个圆被星星和四道弧缝切成四瓣，每瓣一种箔片色：月光金、银白、淡紫、奶粉。', pinwheel],
+  ['7 几何 V', '两块圆头的厚板拼成 V，从月光黄渐变到夜紫，星星落在 V 的开口里。', vee],
+  ['8 波浪徽章挖星', '规则波浪边的圆，中间挖出一颗星，透出方块的底色。', badge],
+];
+
+const icon = (f, size, cls = '') => { const m = f(), k = u('k'); return `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg"><defs>${m.defs}<clipPath id="${k}"><rect width="1024" height="1024" rx="230"/></clipPath></defs><g clip-path="url(#${k})">${m.body}<rect x="1.5" y="1.5" width="1021" height="1021" rx="229" fill="none" stroke="#fff" stroke-opacity=".07" stroke-width="3"/></g></svg>`; };
+document.getElementById('out').innerHTML = ITEMS.map(([name, why, f]) =>
+  `<div class="c">${icon(f, 200, 'big')}<div class="small">${icon(f, 64)}${icon(f, 32)}</div><b>${name}</b><span>${why}</span></div>`).join('');
+</script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>标题栏名字 · 草图</title>
+<style>
+  :root {
+    --ink: #fffbea; --muted: #aea791; --accent: #ffe27d; --accent-ink: #2a2000;
+    --serif: ui-serif, "New York", "Songti SC", serif;
+    font: 13px/1.45 -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif;
+    color-scheme: dark;
+  }
+  body { margin: 0; padding: 40px; background: #1b1a17; color: var(--ink); }
+  h1 { font-size: 16px; font-weight: 600; margin: 0 0 6px; }
+  .note { color: var(--muted); margin: 0 0 28px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
+  .label { margin: 0 0 10px; font-weight: 600; }
+  .label span { color: var(--muted); font-weight: 400; margin-left: 8px; }
+  /* A window: the see-through dark layer over a soft fake desktop */
+  .win { border-radius: 12px; overflow: hidden; height: 220px; position: relative;
+         background: radial-gradient(120% 90% at 20% 0%, #3a3550, #17151d 60%); box-shadow: 0 0 0 1px #ffffff1a, 0 20px 50px #0008; }
+  .win::before { content: ""; position: absolute; inset: 0; background: rgb(9 8 5 / .72); }
+  .bar { position: relative; height: 56px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 18px 0 84px; }
+  .lights { position: absolute; left: 16px; top: 22px; display: flex; gap: 8px; }
+  .lights i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
+  .lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
+  .modes { display: flex; gap: 2px; padding: 3px; border-radius: 99px; background: #ffffff0d; border: 1px solid #ffffff1f; }
+  .modes b { font-weight: 400; color: var(--muted); padding: 5px 18px; border-radius: 99px; }
+  .modes b.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .right { justify-self: end; color: var(--muted); }
+  .body { position: relative; display: grid; place-items: center; height: 164px; }
+  .moon { width: 70px; height: 70px; border-radius: 50%; background: #ffe27d; opacity: .9; }
+
+  /* The four ways to write the name */
+  .name { justify-self: start; white-space: nowrap; }
+  .n-a { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .n-b { font-family: var(--serif); font-size: 16px; color: var(--ink); letter-spacing: .01em; }
+  .n-c { font-size: 10.5px; font-weight: 600; letter-spacing: .22em; color: var(--muted); }
+  .n-d { font-family: var(--serif); font-size: 15px; font-style: italic; color: var(--accent); opacity: .85; }
+</style>
+</head>
+<body>
+  <h1>窗口标题栏加名字（不加 logo）</h1>
+  <p class="note">位置都在红绿灯右边、标题栏左侧；中间的切换按钮和右边的「重新扫描」不动。只比较字的写法。</p>
+
+  <div class="grid">
+    <div>
+      <p class="label">A <span>系统字体，半粗，暗一点——最安静</span></p>
+      <div class="win"><div class="bar"><div class="lights"><i></i><i></i><i></i></div>
+        <span class="name n-a">Vacuum</span>
+        <div class="modes"><b class="on">缓存清理</b><b>卸载 App</b></div>
+        <span class="right">重新扫描</span></div>
+        <div class="body"><div class="moon"></div></div></div>
+    </div>
+
+    <div>
+      <p class="label">B <span>衬线字（和大数字同一种），米白——有点书卷气</span></p>
+      <div class="win"><div class="bar"><div class="lights"><i></i><i></i><i></i></div>
+        <span class="name n-b">Vacuum</span>
+        <div class="modes"><b class="on">缓存清理</b><b>卸载 App</b></div>
+        <span class="right">重新扫描</span></div>
+        <div class="body"><div class="moon"></div></div></div>
+    </div>
+
+    <div>
+      <p class="label">C <span>小号全大写，字距拉开——像产品铭牌</span></p>
+      <div class="win"><div class="bar"><div class="lights"><i></i><i></i><i></i></div>
+        <span class="name n-c">VACUUM</span>
+        <div class="modes"><b class="on">缓存清理</b><b>卸载 App</b></div>
+        <span class="right">重新扫描</span></div>
+        <div class="body"><div class="moon"></div></div></div>
+    </div>
+
+    <div>
+      <p class="label">D <span>衬线斜体，月光黄——最有个性，也最显眼</span></p>
+      <div class="win"><div class="bar"><div class="lights"><i></i><i></i><i></i></div>
+        <span class="name n-d">Vacuum</span>
+        <div class="modes"><b class="on">缓存清理</b><b>卸载 App</b></div>
+        <span class="right">重新扫描</span></div>
+        <div class="body"><div class="moon"></div></div></div>
+    </div>
+  </div>
+</body>
+</html>

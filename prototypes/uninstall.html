@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>App 卸载草图</title>
+<link rel="stylesheet" href="app/style.css">
+<style>
+  /* Sketch only: the uninstall page in the app's own style. Nothing is read or removed. */
+  .titlebar nav .link.on { color: var(--ink); }
+  .apps { flex: 1; overflow-y: auto; padding: 4px 12px 10px 0; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+  .search { width: 100%; margin: 6px 0 8px; padding: 7px 12px; border-radius: 99px; border: 1px solid var(--line-strong); background: none; color: var(--ink); font: inherit; }
+  .app-row { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: center; padding: 8px 8px; border-radius: 10px; cursor: pointer; }
+  .app-row:hover { background: var(--line); }
+  .app-row.on { background: #ffe27d1f; box-shadow: inset 0 0 0 1px #ffe27d55; }
+  .app-row.off { opacity: .45; }
+  .app-row i { width: 26px; height: 26px; border-radius: 7px; background: var(--stone-2); display: grid; place-items: center; font-style: normal; font-size: 12px; color: var(--accent-ink); }
+  .app-row .size { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .detail { position: absolute; left: 380px; right: 60px; top: 10px; bottom: 30px; display: flex; flex-direction: column; max-width: 620px; }
+  .detail h1 { font: 300 34px/1.2 var(--serif); margin: 0; }
+  .detail .sub { color: var(--muted); font-size: 12px; margin: 6px 0 18px; }
+  .sec { padding: 12px 0; border-top: 1px solid var(--line); }
+  .sec-head { display: grid; grid-template-columns: 16px 1fr auto; gap: 10px; align-items: center; }
+  .sec-head b { font-weight: 600; font-size: 14px; }
+  .sec-head .size { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .sec p { margin: 4px 0 0 26px; color: var(--muted); font-size: 12px; }
+  .sec ul { list-style: none; margin: 6px 0 0 26px; padding: 0; font-size: 12px; color: var(--muted); }
+  .sec li { display: flex; justify-content: space-between; gap: 12px; padding: 1px 0; }
+  .sec li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sec.warn b { color: var(--warn); }
+  .sec .link { margin-left: 26px; font-size: 12px; color: var(--warn); text-decoration: underline; text-underline-offset: 2px; background: none; border: 0; padding: 4px 0 0; }
+  .foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .notice { margin: 8px 0 0 26px; padding: 10px 12px; border-radius: 12px; background: var(--warn-bg); color: var(--warn); font-size: 12px; }
+  .star-bg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .star-bg circle { fill: #fff; }
+</style>
+</head>
+<body>
+<header class="titlebar">
+  <span class="app-title">Cleaner</span>
+  <nav><button class="link">缓存清理</button><button class="link on">卸载 App</button></nav>
+</header>
+<main>
+  <svg class="star-bg" id="stars"></svg>
+  <aside class="panel">
+    <section class="hero">
+      <div class="big"><span id="bigNum">31</span><span class="unit">个 App</span></div>
+      <div class="caption">装在“应用程序”里，共 18.4 GB，按大小排</div>
+    </section>
+    <input class="search" placeholder="搜索 App">
+    <div class="apps" id="apps"></div>
+  </aside>
+  <section class="detail" id="detail"></section>
+</main>
+<script>
+const MB = 1e6, GB = 1e9;
+const fmt = (b) => (b >= GB ? (b / GB).toFixed(1) + ' GB' : b >= MB ? Math.round(b / MB) + ' MB' : '不到 1 MB');
+// From a read-only look at this Mac (sizes rounded)
+const APPS = [
+  { name: 'Claude', app: 0.69 * GB, own: [['Caches/com.anthropic.claudefordesktop', 0.3 * MB], ['Preferences/com.anthropic.claudefordesktop.plist', 4e3]],
+    data: [['Application Support/Claude', 14.2 * GB, '聊天记录、登录信息和本地运行环境']] },
+  { name: 'Arc', app: 0.91 * GB, own: [['Caches/company.thebrowser.Browser', 2.6 * MB], ['Preferences/company.thebrowser.Browser.plist', 30e3]],
+    data: [['Application Support/Arc', 7.9 * GB, '浏览记录、书签、密码和网站登录']] },
+  { name: 'Lark', app: 1.84 * GB, running: true, own: [['Application Support/com.electron.lark.font_workaround', 76 * MB], ['Caches/com.electron.lark.helper', 4.3 * MB], ['Preferences/com.electron.lark.plist（另 2 个）', 0.1 * MB]],
+    data: [['Application Support/LarkShell', 1.2 * GB, '聊天记录和收到的文件']] },
+  { name: 'Figma', app: 0.32 * GB, own: [['Caches/com.figma.Desktop.ShipIt', 323 * MB], ['Caches/com.figma.Desktop', 2.1 * MB], ['HTTPStorages/com.figma.Desktop', 0.3 * MB]],
+    data: [['Application Support/Figma', 1.6 * GB, '本地字体、插件和离线文件']] },
+  { name: 'Cursor', app: 1.47 * GB, own: [['Caches/com.todesktop.230313mzl4w4u92.ShipIt', 1.47 * GB], ['Caches/com.todesktop.230313mzl4w4u92', 3.2 * MB]],
+    data: [['Application Support/Cursor', 876 * MB, '设置、插件和对话记录']] },
+  { name: 'Clash Verge', app: 0.21 * GB, own: [['Application Support/io.github.clash-verge-rev.clash-verge-rev', 37 * MB], ['WebKit/io.github.clash-verge-rev.clash-verge-rev', 0.4 * MB]],
+    data: [], daemons: ['/Library/LaunchDaemons/io.github.clash-verge-rev.clash-verge-rev.service.plist', '/Library/PrivilegedHelperTools/io.github.clash-verge-rev.clash-verge-rev.service.bundle'] },
+  { name: 'QQMusic', app: 0.28 * GB, own: [['Caches/com.tencent.QQMusicMac', 86 * MB], ['WebKit/com.tencent.QQMusicMac', 7.4 * MB]], data: [], sandbox: true },
+  { name: 'WeChat', app: 0.67 * GB, own: [], data: [], blocked: 'App Store 装的，归系统管理。请在启动台里按住它，点“删除”' },
+  { name: 'DingTalk', app: 0.87 * GB, own: [], data: [], blocked: 'App Store 装的，归系统管理。请在启动台里按住它，点“删除”' },
+  { name: 'wpsoffice', app: 1.87 * GB, own: [['Preferences/com.kingsoft.wpsoffice.mac.plist', 0.9 * MB]], data: [], sandbox: true },
+];
+const total = (a) => a.app + a.own.reduce((s, f) => s + f[1], 0) + a.data.reduce((s, f) => s + f[1], 0);
+APPS.sort((x, y) => total(y) - total(x));
+let cur = APPS.find((a) => a.name === 'Arc'), keepData = true;
+const el = (t, c, x) => Object.assign(document.createElement(t), c ? { className: c } : {}, x !== undefined ? { textContent: x } : {});
+
+function list() {
+  document.getElementById('apps').replaceChildren(...APPS.map((a) => {
+    const r = el('div', 'app-row' + (a === cur ? ' on' : '') + (a.blocked ? ' off' : ''));
+    r.append(el('i', '', a.name[0]), el('span', '', a.name), el('span', 'size', fmt(total(a))));
+    r.onclick = () => { cur = a; keepData = true; list(); detail(); };
+    return r;
+  }));
+}
+function files(rows) {
+  const ul = el('ul');
+  for (const [p, b] of rows) { const li = el('li'); li.append(el('span', '', '~/Library/' + p), el('span', '', fmt(b))); ul.append(li); }
+  return ul;
+}
+function check(on, disabled, fn) {
+  return Object.assign(el('input', 'check'), { type: 'checkbox', checked: on, disabled, onchange: fn });
+}
+function sec(cls, box, title, size, ...rest) {
+  const s = el('div', 'sec ' + cls), h = el('div', 'sec-head');
+  h.append(box || el('span'), el('b', '', title), el('span', 'size', size));
+  s.append(h, ...rest);
+  return s;
+}
+function detail() {
+  const a = cur, d = document.getElementById('detail'), ownB = a.own.reduce((s, f) => s + f[1], 0), dataB = a.data.reduce((s, f) => s + f[1], 0);
+  const out = [el('h1', '', a.name), el('div', 'sub', `/Applications/${a.name}.app`)];
+  if (a.blocked) {
+    out.push(el('div', 'notice', a.blocked));
+  } else {
+    out.push(sec('', check(true, true), 'App 本体', fmt(a.app), el('p', '', '移到废纸篓，可以放回')));
+    if (a.own.length) out.push(sec('', check(true, false), '设置和缓存', fmt(ownB), el('p', '', '按 App 的编号找到，只属于它'), files(a.own)));
+    if (a.data.length) out.push(sec('warn', check(!keepData, false, (e) => { keepData = !e.target.checked; detail(); }), '可能有你的个人数据', fmt(dataB),
+      el('p', '', `${a.data[0][2]}。按名字找到，默认保留；确定不要了再勾选`), files(a.data)));
+    if (a.sandbox) out.push(sec('', null, '受保护的数据', '大小未知', el('p', '', 'App 在沙盒里的数据，macOS 不让读取，这次不处理')));
+    if (a.daemons) {
+      const s = sec('warn', null, '留有后台程序', '', el('p', '', '删除需要管理员密码。卸载后在访达中显示，由你手动删除'));
+      s.append(el('button', 'link', '在访达中显示'));
+      out.push(s);
+    }
+    const foot = el('div', 'foot'), sum = a.app + ownB + (keepData ? 0 : dataB);
+    foot.append(el('span', 'muted', a.running ? `${a.name} 正在运行，先退出它才能卸载` : `移到废纸篓 ${fmt(sum)}${keepData && dataB ? `，保留 ${fmt(dataB)} 个人数据` : ''}`));
+    const btn = el('button', 'primary', '卸载');
+    btn.disabled = Boolean(a.running);
+    foot.append(btn);
+    out.push(foot);
+  }
+  d.replaceChildren(...out);
+}
+// faint static stars, like the cleaner's sky
+const svg = document.getElementById('stars');
+svg.innerHTML = Array.from({ length: 160 }, (_, i) => `<circle cx="${(i * 75.4877) % 100}%" cy="${(i * 56.984) % 100}%" r="${0.5 + ((i * 0.37) % 1) * 0.9}" opacity="${0.15 + ((i * 0.53) % 1) * 0.5}"/>`).join('');
+list(); detail();
+</script>
+</body>
+</html>

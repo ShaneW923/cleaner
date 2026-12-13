@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>开始页 / 加载草图</title>
+<style>
+  /* Sketch only. The blurred purple behind everything stands in for the desktop that the real window shows through. */
+  :root {
+    --ink: #fffbea; --muted: #aea791; --line: #ffffff14; --line-strong: #ffffff30;
+    --accent: #ffe27d; --accent-ink: #2a2000; --mono: ui-monospace, "SF Mono", Menlo, monospace;
+    --glass-rim: #ffffff1f; --glass-blur: blur(24px) saturate(1.6);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: var(--ink); background: #1a1022; overflow: hidden; user-select: none; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  /* Stand-in wallpaper, blurred like the macOS material, then the app's 30% dark layer */
+  .wall { position: fixed; inset: -40px; filter: blur(40px);
+    background: radial-gradient(40% 50% at 15% 85%, #7a2f8f, transparent), radial-gradient(45% 45% at 85% 20%, #3b2a7a, transparent),
+                radial-gradient(50% 60% at 60% 70%, #2a1640, transparent), #241433; }
+  .win { position: fixed; inset: 0; background: rgb(9 8 5 / .3); display: flex; flex-direction: column; }
+
+  .titlebar { height: 56px; flex: none; display: flex; align-items: center; justify-content: center; }
+  .glass { background: #ffffff0d; border: 1px solid var(--glass-rim); box-shadow: inset 0 1px 0 #ffffff26, 0 8px 28px #0007; backdrop-filter: var(--glass-blur); }
+  .modes { display: flex; gap: 2px; padding: 3px; border-radius: 99px; }
+  .modes button { border: 0; background: none; color: var(--muted); padding: 5px 18px; border-radius: 99px; font-size: 13px; }
+  .modes button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+
+  .page { position: relative; flex: 1; min-height: 0; }
+  .view { position: absolute; inset: 0; transition: opacity .5s; }
+  .view[hidden] { display: block; opacity: 0; pointer-events: none; }
+
+  /* Sky: a few clear four-pointed stars and dots, twinkling softly */
+  .sky { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .sky .s { fill: #fff; animation: tw 4s steps(16) infinite alternate; }
+  .sky .s.y { fill: #ffe9a6; }
+  @keyframes tw { from { opacity: .25; } }
+
+  /* The moon: the one solid thing on the page */
+  .center { position: absolute; inset: 0; display: grid; place-items: center; }
+  .stage { position: relative; width: 300px; height: 300px; display: grid; place-items: center; }
+  .moon { width: 148px; height: 148px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); font-size: 18px; font-weight: 600;
+    transition: transform .6s cubic-bezier(.3,1.4,.5,1), opacity .6s; }
+  .moon:hover { transform: scale(1.04); }
+  .moon.busy { cursor: default; transform: scale(.92); font-size: 15px; font-weight: 500; }
+  .moon.gone { opacity: 0; transform: scale(.6); }
+  .under { position: absolute; top: calc(50% + 170px); left: 0; right: 0; text-align: center; }
+  .free { font-size: 13px; color: var(--muted); }
+  .free b { color: var(--ink); font-weight: 400; font-size: 15px; margin-left: 4px; }
+  .note { margin-top: 8px; font-size: 12px; color: #8a8270; }
+  .prog { font: 12px var(--mono); color: var(--muted); }
+  .prog .stop { margin-left: 12px; border: 0; background: none; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; font: 12px -apple-system, "PingFang SC", sans-serif; }
+
+  /* Star ring: 24 small stars round the moon. Scanning lights them one by one; reading chases round. */
+  .ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; transition: opacity .4s; pointer-events: none; }
+  .ring .r { fill: #ffffff; opacity: .14; transition: opacity .35s, fill .35s; }
+  .ring .r.lit { fill: #ffe9a6; opacity: 1; }
+  .ring.done { opacity: 0; }
+
+  /* After the scan: the panel slides in, the stones settle (here only stand-ins) */
+  .after { position: absolute; inset: 0; opacity: 0; transition: opacity .8s; pointer-events: none; }
+  .after.on { opacity: 1; }
+  .after .panel { position: absolute; left: 28px; top: 8px; width: 300px; transform: translateX(-24px); transition: transform .8s cubic-bezier(.2,.8,.2,1); }
+  .after.on .panel { transform: none; }
+  .after .ph { height: 14px; border-radius: 6px; background: #ffffff10; margin: 12px 0; }
+  .after .stone { position: absolute; border-radius: 46% 54% 42% 58% / 52% 44% 56% 48%; transform: scale(.85); opacity: 0; transition: transform .9s cubic-bezier(.3,1.3,.5,1), opacity .6s; }
+  .after.on .stone { transform: none; opacity: 1; }
+  .after .stone.a { background: #fff2bf; } .after .stone.b { background: rgb(255 246 220 / .12); }
+  .after .cap { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-size: 12px; color: #8a8270; }
+
+  /* Uninstall page */
+  .apps { padding: 0 28px; display: flex; flex-direction: column; }
+  .top { display: flex; align-items: baseline; justify-content: space-between; padding: 4px 0 12px; border-bottom: 1px solid var(--line); opacity: 0; transition: opacity .5s; }
+  .top.on { opacity: 1; }
+  .top .num { font-size: 28px; font-weight: 300; } .top .unit { font-size: 14px; margin-left: 6px; } .top .tot { font-size: 12px; color: var(--muted); margin-left: 16px; }
+  .top .tools { font-size: 12px; color: var(--muted); display: flex; gap: 16px; }
+  .list { flex: 1; min-height: 0; position: relative; }
+  .rows { opacity: 0; transition: opacity .5s; padding-top: 6px; }
+  .rows.on { opacity: 1; }
+  .row { display: grid; grid-template-columns: 13px 32px 1fr; gap: 12px; align-items: center; padding: 9px 12px; }
+  .row .ck { width: 13px; height: 13px; border-radius: 3px; border: 1.25px solid var(--line-strong); }
+  .row i { width: 32px; height: 32px; border-radius: 8px; background: #8f7d49; }
+  .row i.gone { background: none; border: 1px dashed var(--line-strong); }
+  .row .n { font-size: 14px; } .row .m { font: 12px var(--mono); color: var(--muted); margin-top: 2px; }
+  .group { margin: 18px 12px 6px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; display: flex; align-items: center; gap: 10px; }
+  .group .sub { color: var(--muted); font: 12px var(--mono); }
+  .seeking { display: inline-flex; align-items: center; gap: 8px; color: #8a8270; font-size: 12px; }
+  .seeking svg { width: 14px; height: 14px; }
+  .reading { position: absolute; inset: 0; display: grid; place-items: center; transition: opacity .4s; }
+  .reading.off { opacity: 0; pointer-events: none; }
+  .reading .stage { width: 220px; height: 220px; }
+  .reading .label { position: absolute; top: calc(50% + 130px); left: 0; right: 0; text-align: center; font-size: 13px; color: var(--muted); }
+
+  /* Sketch controls */
+  .ctl { position: fixed; right: 16px; bottom: 16px; display: flex; gap: 6px; padding: 6px; border-radius: 99px; font-size: 12px; }
+  .ctl button { border: 0; background: #ffffff12; color: #c9bfa4; padding: 4px 12px; border-radius: 99px; }
+</style>
+</head>
+<body>
+<div class="wall"></div>
+<div class="win">
+  <header class="titlebar"><nav class="modes glass"><button id="mClean" class="on">缓存清理</button><button id="mApps">卸载 App</button></nav></header>
+  <div class="page">
+    <!-- Cache page, before and during the scan: only the sky and the moon -->
+    <section class="view" id="vClean">
+      <svg class="sky" id="sky"></svg>
+      <div class="after" id="after">
+        <div class="panel"><div style="font-size:40px;font-weight:200">155.7<span style="font-size:16px;color:var(--muted)"> GB</span></div>
+          <div class="ph" style="width:80%"></div><div class="ph" style="width:60%"></div><div class="ph"></div><div class="ph" style="width:70%"></div><div class="ph" style="width:90%"></div></div>
+        <div class="stone a" style="right:40px;bottom:40px;width:220px;height:250px"></div>
+        <div class="stone b" style="right:280px;bottom:30px;width:240px;height:220px"></div>
+        <div class="stone b" style="right:120px;bottom:310px;width:170px;height:150px"></div>
+        <div class="stone a" style="right:520px;bottom:60px;width:130px;height:120px"></div>
+        <div class="cap">（扫描完：月亮淡出，左栏滑入，石头落位 —— 之后就是现在的石头图）</div>
+      </div>
+      <div class="center" id="moonBox">
+        <div class="stage">
+          <svg class="ring" id="ring" viewBox="-150 -150 300 300"></svg>
+          <button class="moon" id="moon">开始扫描</button>
+        </div>
+        <div class="under" id="under">
+          <div class="free">可用<b>155.7 GB</b></div>
+          <div class="note">扫描过程不会删除任何文件</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Uninstall page: the header waits; the middle shows the same star ring -->
+    <section class="view apps" id="vApps" hidden>
+      <div class="top" id="top">
+        <div><span class="num">6</span><span class="unit">个 App</span><span class="tot">共 101 GB</span></div>
+        <div class="tools"><span style="color:var(--ink)">大小 ↓</span><span>最近使用</span><span>名称</span><span>⌕</span></div>
+      </div>
+      <div class="list">
+        <div class="rows" id="rows"></div>
+        <div class="reading" id="reading">
+          <div class="stage"><svg class="ring" id="ring2" viewBox="-110 -110 220 220"></svg></div>
+          <div class="label">正在读取 App…</div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+<div class="ctl glass"><button id="replay">重播这一页</button></div>
+
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const $ = (id) => document.getElementById(id);
+const sv = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+// A four-pointed star centred at x,y
+const star = (x, y, r, cls) => sv('path', { class: cls, d: `M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z` });
+
+// Sky: seeded so it doesn't jump between replays
+let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+function drawSky() {
+  const s = $('sky'), w = s.clientWidth, h = s.clientHeight;
+  s.replaceChildren(); seed = 7;
+  for (let i = 0; i < 90; i++) {
+    const c = sv('circle', { class: 's', cx: rnd() * w, cy: rnd() * h, r: 0.6 + rnd() * 0.9 });
+    c.style.animationDelay = `${-rnd() * 4}s`; s.append(c);
+  }
+  for (let i = 0; i < 9; i++) {
+    const p = star(rnd() * w, rnd() * h, 3 + rnd() * 4, 's y'); p.style.animationDelay = `${-rnd() * 4}s`; s.append(p);
+  }
+}
+
+// Star ring
+function ring(el, n, radius, size) {
+  el.replaceChildren();
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + (i / n) * Math.PI * 2;
+    const p = star(Math.cos(a) * radius, Math.sin(a) * radius, size, 'r'); el.append(p); out.push(p);
+  }
+  return out;
+}
+
+// ---------- cache page ----------
+let timer = null;
+function resetClean() {
+  clearInterval(timer);
+  $('after').classList.remove('on'); $('ring').classList.remove('done');
+  const m = $('moon'); m.className = 'moon'; m.textContent = '开始扫描'; m.disabled = false;
+  $('under').innerHTML = '<div class="free">可用<b>155.7 GB</b></div><div class="note">扫描过程不会删除任何文件</div>';
+  $('moonBox').style.opacity = 1;
+  ring($('ring'), 24, 118, 5);
+}
+const FOLDERS = ['npm', 'com.google.Chrome', 'Arc', 'Lark', 'pip', 'uv', 'Cursor', 'ChatGPT', 'Codex', 'Homebrew', 'Xcode DerivedData', 'Steam'];
+$('moon').onclick = () => {
+  const m = $('moon');
+  if (m.classList.contains('busy')) return;
+  const stars = [...$('ring').children], total = 120;
+  m.classList.add('busy'); m.textContent = '扫描中';
+  let done = 0;
+  timer = setInterval(() => {
+    done = Math.min(total, done + 2 + Math.floor(Math.random() * 3));
+    const lit = Math.round((done / total) * stars.length);
+    stars.forEach((s, i) => s.classList.toggle('lit', i < lit));
+    $('under').innerHTML = `<div class="prog">正在扫描 ${done}/${total} · ${FOLDERS[done % FOLDERS.length]}<button class="stop">停止扫描</button></div>`;
+    if (done >= total) {
+      clearInterval(timer);
+      setTimeout(() => { $('ring').classList.add('done'); m.classList.add('gone'); $('under').innerHTML = ''; }, 500);
+      setTimeout(() => { $('moonBox').style.opacity = 0; $('after').classList.add('on'); }, 1000);
+    }
+  }, 90);
+};
+
+// ---------- uninstall page ----------
+const APPS = [['Steam', '73.6 GB · 2 个月前使用'], ['Claude', '15.3 GB · 今天使用'], ['Arc', '9.0 GB · 2 天前使用'], ['Lark', '1.8 GB · 今天使用'], ['Keynote', '620 MB · 7 个月前使用'], ['夸克网盘', '400 MB · 无使用记录']];
+let chase = null;
+function loadApps() {
+  clearInterval(chase); clearTimeout(loadApps.t1); clearTimeout(loadApps.t2);
+  $('top').classList.remove('on'); $('rows').classList.remove('on'); $('reading').classList.remove('off');
+  const stars = ring($('ring2'), 18, 86, 4.5);
+  // Nothing to count: three stars chase round
+  let k = 0;
+  chase = setInterval(() => { stars.forEach((s, i) => s.classList.toggle('lit', ((k - i + 18) % 18) < 3)); k = (k + 1) % 18; }, 110);
+  loadApps.t1 = setTimeout(() => {
+    clearInterval(chase);
+    $('reading').classList.add('off'); $('top').classList.add('on');
+    const rows = APPS.map(([n, m]) => `<div class="row"><span class="ck"></span><i></i><div><div class="n">${n}</div><div class="m">${m}</div></div></div>`).join('');
+    // Leftovers take longer: a quiet line holds their place
+    $('rows').innerHTML = rows + `<div class="group" id="lg"><span class="seeking"><svg id="mini" viewBox="-8 -8 16 16"></svg>正在查找已卸载 App 的残留…</span></div><div id="lrows"></div>`;
+    $('rows').classList.add('on');
+    const mini = ring($('mini'), 6, 5.5, 1.6); let j = 0;
+    chase = setInterval(() => { mini.forEach((s, i) => s.classList.toggle('lit', i === j)); j = (j + 1) % 6; }, 140);
+    loadApps.t2 = setTimeout(() => {
+      clearInterval(chase);
+      $('lg').innerHTML = '<span>已卸载 App 的残留</span><span class="sub">1 个 · 353 MB</span>';
+      $('lrows').innerHTML = '<div class="row"><span class="ck"></span><i class="gone"></i><div><div class="n">Notion</div><div class="m">353 MB · 5 个月前修改</div></div></div>';
+    }, 2600);
+  }, 2600);
+}
+
+// ---------- switching ----------
+function mode(apps) {
+  $('mClean').classList.toggle('on', !apps); $('mApps').classList.toggle('on', apps);
+  $('vClean').hidden = apps; $('vApps').hidden = !apps;
+  if (apps) loadApps();
+}
+$('mClean').onclick = () => mode(false);
+$('mApps').onclick = () => mode(true);
+$('replay').onclick = () => ($('vApps').hidden ? resetClean() : loadApps());
+addEventListener('resize', drawSky);
+drawSky(); resetClean();
+</script>
+</body>
+</html>

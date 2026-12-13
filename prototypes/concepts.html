@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>占用图方案</title>
+<style>
+/* Four still layouts for the cache map. Nothing moves until the cursor touches
+   an item; then only that item springs, as a single CSS transition. */
+:root {
+  --bg: #ffffff; --side: #edf7ef; --ink: #0d2b1c; --muted: #567064; --line: #0d2b1c1c;
+  --rec: #13804a; --rec-ink: #ffffff; --ok: #a3dcb4; --ok-ink: #0d2b1c; --keep: #dde8df; --keep-ink: #47604f;
+  --brand: #13804a; --brand-ink: #ffffff;
+  color-scheme: light;
+}
+:root[data-theme=dark] {
+  --bg: #0c1611; --side: #122019; --ink: #e4f3e9; --muted: #8fab9b; --line: #e4f3e91c;
+  --rec: #3fbf7a; --rec-ink: #06160d; --ok: #225a3e; --ok-ink: #e4f3e9; --keep: #1e2d25; --keep-ink: #9db5a7;
+  --brand: #3fbf7a; --brand-ink: #06160d;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; }
+body { margin: 0; display: grid; grid-template: auto minmax(0, 1fr) / 310px minmax(0, 1fr); background: var(--bg); color: var(--ink);
+  font: 13px/1.45 -apple-system, "SF Pro Text", "PingFang SC", system-ui, sans-serif; user-select: none; overflow: hidden; }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+/* prototype switcher */
+.bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+.bar button { padding: 5px 13px; border-radius: 8px; color: var(--muted); }
+.bar button:hover { color: var(--ink); }
+.bar button.on { background: var(--brand); color: var(--brand-ink); }
+.bar span { flex: 1; }
+
+/* left panel */
+aside { display: flex; flex-direction: column; background: var(--side); min-height: 0; }
+.hero { padding: 20px 20px 14px; }
+.num { font-size: 50px; font-weight: 300; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.num small { font-size: 20px; margin-left: 4px; }
+.cap { color: var(--muted); margin-top: 6px; }
+.disk { display: flex; gap: 2px; height: 10px; margin-top: 14px; border-radius: 5px; overflow: hidden; background: var(--line); }
+.disk i { background: var(--ok); transition: width .3s; }
+.disk i + i { background: var(--rec); }
+.list { flex: 1; overflow-y: auto; padding: 0 10px; }
+.list h2 { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; margin: 12px 10px 4px; }
+.list h2 i { width: 10px; height: 10px; border-radius: 3px; }
+.list h2 span { margin-left: auto; font-weight: 400; color: var(--muted); }
+.row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; text-align: left; padding: 6px 10px; border-radius: 9px; }
+.row.hot { background: var(--line); }
+.row .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row em { font-style: normal; color: var(--muted); margin-left: 6px; font-size: 12px; }
+.row .s { color: var(--muted); font-variant-numeric: tabular-nums; }
+.box { width: 16px; height: 16px; border-radius: 5px; border: 1.5px solid var(--muted); display: grid; place-items: center; }
+.sel .box { background: var(--brand); border-color: var(--brand); }
+.sel .box::after { content: ""; width: 4px; height: 8px; margin-top: -2px; border: solid var(--brand-ink); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+footer { padding: 14px 20px 18px; }
+#clean { width: 100%; padding: 11px; border-radius: 11px; background: var(--brand); color: var(--brand-ink); font-weight: 600; font-size: 14px; }
+#clean:disabled { opacity: .35; cursor: default; }
+
+/* stage */
+#stage { position: relative; }
+#stage svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#stage[data-c=pond] { background: #0b4632; --rec: #86d795; --rec-ink: #07291a; --ok: #2c7d57; --ok-ink: #ffffff; --keep: #17573f; --keep-ink: #cde8da; --ink: #ffffff; }
+.it { cursor: pointer; }
+.it.locked { cursor: default; }
+.hit { fill: transparent; }
+/* The hit shape never moves, so the cursor can't fall off an item mid-spring */
+.body { pointer-events: none; transform-origin: var(--o); transition: transform .75s var(--spring); }
+.hot > .body { transform: var(--t); }
+.f-recommend { fill: var(--rec); stroke: var(--rec); } .f-ok { fill: var(--ok); stroke: var(--ok); } .f-keep { fill: var(--keep); stroke: var(--keep); }
+.i-recommend { fill: var(--rec-ink); color: var(--rec-ink); } .i-ok { fill: var(--ok-ink); color: var(--ok-ink); } .i-keep { fill: var(--keep-ink); color: var(--keep-ink); }
+.shape { stroke-width: 0; }
+.ripple { fill: none; stroke: #ffffff; stroke-width: 1.5; opacity: 0; transform-origin: var(--o); pointer-events: none; }
+.hot > .ripple { animation: ripple 1.1s ease-out; }
+@keyframes ripple { from { opacity: .5; transform: scale(1); } to { opacity: 0; transform: scale(1.3); } }
+.badge circle { fill: var(--bg); } .badge path { fill: none; stroke: var(--brand); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.badge { opacity: 0; transition: opacity .15s; } .sel .badge { opacity: 1; }
+.leaving { opacity: 0; transition: opacity .3s; }
+.lab { font-size: 12px; line-height: 1.25; text-align: center; color: var(--ink); overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .body { transition: none; } .hot > .ripple { animation: none; } }
+</style>
+</head>
+<body>
+<div class="bar" id="bar">
+  <button data-c="tiles">方格</button><button data-c="pond">荷叶</button><button data-c="bamboo">竹林</button><button data-c="ring">圆环</button>
+  <span></span><button id="theme">切换深浅</button><button id="reset">重来</button>
+</div>
+<aside>
+  <div class="hero"><div class="num" id="num"></div><div class="cap" id="cap"></div><div class="disk" id="disk"></div></div>
+  <div class="list" id="list"></div>
+  <footer><button id="clean"></button></footer>
+</aside>
+<main id="stage"></main>
+
+<script src="data.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const root = document.documentElement, stage = $('stage');
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const fmt = (b) => (b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.round(b / 1e6) + ' MB');
+const sum = (a) => a.reduce((s, d) => s + d.bytes, 0);
+const TYPE = { installer: '安装包', download: '下载缓存', build: '编译缓存', oldversion: '旧版本', crash: '崩溃报告', log: '日志', web: '网页缓存',
+  image: '图片缓存', network: '网络缓存', chat: '聊天缓存', appcache: 'App 缓存', toolcache: '工具缓存', model: 'AI 模型', runtime: '运行环境', system: '系统缓存' };
+const LEVEL = { recommend: '推荐清理', ok: '可以清理', keep: '不建议' };
+const DISK = 494e9, FREE = 143e9;   // sample disk figures; the app has the real ones
+
+// Damped spring as a CSS linear() easing: overshoots, then settles
+const pts = Array.from({ length: 41 }, (_, i) => { const t = i / 40; return i === 40 ? 1 : +(1 - Math.exp(-6 * t) * Math.cos(15 * t)).toFixed(3); });
+root.style.setProperty('--spring', `linear(${pts.join(',')})`);
+
+// ---------- data: the 11 largest, the rest merged per group ----------
+const SAMPLE = [['npm', 3.7e9, 'download', 'recommend'], ['ChatGPT', 2.4e9, 'installer', 'recommend'], ['Google Chrome', 2.2e9, 'web', 'ok'], ['Arc', 1.7e9, 'web', 'ok'],
+  ['Lark', 1.4e9, 'chat', 'ok'], ['openclaw', 8.3e8, 'log', 'recommend'], ['uv', 4.8e8, 'download', 'recommend'], ['GeoServices', 3e8, 'system', 'keep']]
+  .map(([name, bytes, type, level]) => ({ name, bytes, type, level }));
+function load() {
+  const all = (window.PROTO_DATA || SAMPLE).filter((d) => d.bytes > 0).sort((a, b) => b.bytes - a.bytes);
+  const top = all.filter((d) => d.level !== 'keep').slice(0, 11), rest = all.filter((d) => !top.includes(d));
+  const out = top.map((d) => ({ ...d, sub: TYPE[d.type] || '' }));
+  for (const level of Object.keys(LEVEL)) {
+    const part = rest.filter((d) => d.level === level);
+    if (part.length) out.push({ name: level === 'keep' ? '系统缓存' : '其他', sub: `${part.length} 项`, bytes: sum(part), level });
+  }
+  return out.sort((a, b) => b.bytes - a.bytes).map((d, i) => ({ ...d, id: i }));
+}
+let items = load(), concept = location.hash.slice(1);
+if (!['tiles', 'pond', 'bamboo', 'ring'].includes(concept)) concept = 'tiles';
+const selected = new Set();
+let freed = 0;
+
+// ---------- drawing helpers ----------
+const pen = document.createElement('canvas').getContext('2d');
+function fit(text, size, max) {
+  pen.font = `600 ${size}px -apple-system, "PingFang SC", sans-serif`;
+  if (pen.measureText(text).width <= max) return text;
+  while (text.length > 1 && pen.measureText(text + '…').width > max) text = text.slice(0, -1);
+  return text + '…';
+}
+const text = (d, x, y, size, str, o = {}) =>
+  `<text class="i-${d.level}" x="${x}" y="${y}" font-size="${size}" font-weight="${o.w || 400}" text-anchor="${o.a || 'middle'}" opacity="${o.o || 1}">${esc(str)}</text>`;
+const badge = (x, y) => `<g class="badge" transform="translate(${x},${y})"><circle r="11"/><path d="M-4.5 .5l3 3 6-6.5"/></g>`;
+const item = (d, hit, body, origin, move, extra = '') =>
+  `<g class="it${d.level === 'keep' ? ' locked' : ''}" data-id="${d.id}" style="--o:${origin[0]}px ${origin[1]}px;--t:${move}"><path class="hit" d="${hit}"/>${extra}<g class="body">${body}</g></g>`;
+const byGroup = () => Object.keys(LEVEL).flatMap((l) => items.filter((d) => d.level === l));
+
+function squarify(nodes, x, y, w, h) {
+  const k = (w * h) / sum(nodes), out = [];
+  let todo = nodes.map((d) => ({ d, a: d.bytes * k }));
+  const worst = (row, side) => { const s = row.reduce((t, r) => t + r.a, 0); return Math.max(...row.map((r) => Math.max((side * side * r.a) / (s * s), (s * s) / (side * side * r.a)))); };
+  while (todo.length) {
+    const side = Math.min(w, h); let n = 1;
+    while (n < todo.length && worst(todo.slice(0, n + 1), side) <= worst(todo.slice(0, n), side)) n++;
+    const row = todo.slice(0, n), thick = row.reduce((t, r) => t + r.a, 0) / side; let at = 0;
+    for (const r of row) {
+      const len = r.a / thick;
+      out.push(w >= h ? { d: r.d, x, y: y + at, w: thick, h: len } : { d: r.d, x: x + at, y, w: len, h: thick });
+      at += len;
+    }
+    if (w >= h) { x += thick; w -= thick; } else { y += thick; h -= thick; }
+    todo = todo.slice(n);
+  }
+  return out;
+}
+
+// ---------- the four layouts ----------
+const DRAW = {
+  tiles(W, H) {
+    return squarify(items, 12, 12, W - 24, H - 24).map(({ d, x, y, w, h }) => {
+      x += 5; y += 5; w -= 10; h -= 10;
+      const r = Math.min(18, w / 3, h / 3), p = Math.min(16, w * 0.13);
+      const path = `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${-(w - 2 * r)}a${r} ${r} 0 0 1 ${-r} ${-r}v${-(h - 2 * r)}a${r} ${r} 0 0 1 ${r} ${-r}z`;
+      const big = Math.max(11.5, Math.min(34, Math.min(w / 5.2, h / 4)));
+      let b = `<path class="shape f-${d.level}" d="${path}"/>`;
+      if (w > 54 && h > 40) b += text(d, x + p, y + p + 10, 13, fit(d.name, 13, w - 2 * p), { a: 'start', w: 600 });
+      if (w > 80 && h > 92) b += text(d, x + p, y + p + 27, 12, fit(d.sub, 12, w - 2 * p), { a: 'start', o: 0.8 });
+      if (w > 54 && h > 56) b += text(d, x + p, y + h - p, big, fmt(d.bytes), { a: 'start', w: big > 20 ? 300 : 400 });
+      return item(d, path, b + badge(x + w - 17, y + 17), [x + w / 2, y + h / 2], `scale(${1 + 9 / Math.max(w, h)})`);
+    });
+  },
+
+  pond(W, H) {
+    // Each pad touches two earlier ones, as near the middle as it can get
+    const placed = [], flat = W / H;
+    for (const d of items) {
+      const r = Math.sqrt(d.bytes / 1e9) * 50 + 6;
+      let best = placed.length ? null : { x: 0, y: 0 }, score = Infinity;
+      const tryAt = (x, y) => {
+        if (placed.some((q) => Math.hypot(q.x - x, q.y - y) < q.r + r - 0.01)) return;
+        const s = Math.hypot(x / flat, y); if (s < score) { score = s; best = { x, y }; }
+      };
+      if (placed.length === 1) tryAt(placed[0].r + r, 0);
+      for (const a of placed) for (const b of placed) {
+        if (a === b) continue;
+        const R1 = a.r + r, R2 = b.r + r, D = Math.hypot(b.x - a.x, b.y - a.y);
+        if (D > R1 + R2) continue;
+        const m = (R1 * R1 - R2 * R2 + D * D) / (2 * D), n = Math.sqrt(Math.max(0, R1 * R1 - m * m));
+        const ux = (b.x - a.x) / D, uy = (b.y - a.y) / D;
+        tryAt(a.x + ux * m - uy * n, a.y + uy * m + ux * n);
+      }
+      placed.push({ d, r, ...best });
+    }
+    const x0 = Math.min(...placed.map((p) => p.x - p.r)), x1 = Math.max(...placed.map((p) => p.x + p.r));
+    const y0 = Math.min(...placed.map((p) => p.y - p.r)), y1 = Math.max(...placed.map((p) => p.y + p.r));
+    const k = Math.min((W - 40) / (x1 - x0), (H - 40) / (y1 - y0), 1.6);
+    return placed.map(({ d, x, y, r }) => {
+      const cx = W / 2 + (x - (x0 + x1) / 2) * k, cy = H / 2 + (y - (y0 + y1) / 2) * k, R = r * k - 5;
+      const at = (a, q) => `${(cx + Math.cos(a) * R * q).toFixed(1)} ${(cy + Math.sin(a) * R * q).toFixed(1)}`;
+      const n = -Math.PI / 2 + (((d.id * 0.618) % 1) - 0.5) * 1.5, g = 0.17;   // notch direction, half-width
+      const pad = `M${at(n + g, 1)}A${R} ${R} 0 1 1 ${at(n - g, 1)}Q${at(n - g * 0.6, 0.8)} ${at(n, 0.56)}Q${at(n + g * 0.6, 0.8)} ${at(n + g, 1)}z`;
+      const round = `M${cx - R} ${cy}a${R} ${R} 0 1 0 ${2 * R} 0a${R} ${R} 0 1 0 ${-2 * R} 0z`;
+      let b = `<path class="shape f-${d.level}" d="${pad}"/>`;
+      const s = Math.max(12, Math.min(20, R / 5, (R * 1.6) / (d.name.length * 0.62)));
+      if (R > 30) b += text(d, cx, cy + (R > 44 ? 0 : 5), s, fit(d.name, s, R * 1.65), { w: 600 });
+      if (R > 44) b += text(d, cx, cy + s + 3, Math.max(12, s * 0.8), fmt(d.bytes), { o: 0.85 });
+      return item(d, round, b + badge(cx, cy + R * 0.68), [cx, cy], `scale(${1 + 9 / (2 * R)})`, `<circle class="ripple" cx="${cx}" cy="${cy}" r="${R}"/>`);
+    });
+  },
+
+  bamboo(W, H) {
+    const list = byGroup(), step = (W - 32) / list.length, base = H - 66, max = Math.max(...items.map((d) => d.bytes));
+    const w = Math.min(34, step * 0.56);
+    return list.map((d, i) => {
+      const cx = 16 + step * (i + 0.5), h = Math.max(14, (d.bytes / max) * (base - 70)), top = base - h;
+      const n = Math.max(1, Math.round(h / 58)), seg = h / n;
+      let b = '';
+      for (let j = 0; j < n; j++) {
+        const y = base - seg * (j + 1);
+        b += `<rect class="shape f-${d.level}" x="${cx - w / 2}" y="${y + 1.5}" width="${w}" height="${seg - 3}" rx="5"/>`;
+        // a pair of leaves at some joints
+        if (j && j % 2 === 0) {
+          const lx = cx + w / 2, ly = y + seg, L = Math.min(30, (step - w) * 0.8);
+          b += `<path class="shape f-${d.level}" d="M${lx} ${ly}q${L * 0.45} ${-L * 0.75} ${L} ${-L * 0.55}q${-L * 0.3} ${L * 0.6} ${-L} ${L * 0.55}z"/>`;
+        }
+      }
+      b += `<text x="${cx}" y="${top - 9}" font-size="12" text-anchor="middle" fill="var(--ink)">${fmt(d.bytes).replace(step < 48 ? / (.)B/ : /$^/, '$1')}</text>`;
+      const lab = `<foreignObject x="${cx - step / 2 + 1}" y="${base + 8}" width="${step - 2}" height="56"><div class="lab">${esc(d.name)}</div></foreignObject>`;
+      const hit = `M${cx - step / 2} ${Math.min(top - 24, base - 60)}h${step}V${H}h${-step}z`;
+      return item(d, hit, b + badge(cx, top - 34), [cx, base], `rotate(${i % 2 ? 2.2 : -2.2}deg)`, `<g style="pointer-events:none">${lab}</g>`);
+    });
+  },
+
+  ring(W, H) {
+    const cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 26, r = R * 0.56, total = sum(items);
+    let a = -Math.PI / 2;
+    const out = byGroup().map((d) => {
+      const a0 = a, a1 = (a += (d.bytes / total) * Math.PI * 2), mid = (a0 + a1) / 2, c = 5, gap = c + 2;
+      const P = (ang, q) => `${(cx + Math.cos(ang) * q).toFixed(1)} ${(cy + Math.sin(ang) * q).toFixed(1)}`;
+      const arc = (o0, o1, q0, q1, pad) => {
+        const large = a1 - a0 > Math.PI ? 1 : 0, p1 = Math.min(pad / q1, (a1 - a0) / 2.2), p0 = Math.min(pad / q0, (a1 - a0) / 2.2);
+        return `M${P(o0 + p1, q1)}A${q1} ${q1} 0 ${large} 1 ${P(o1 - p1, q1)}L${P(o1 - p0, q0)}A${q0} ${q0} 0 ${large} 0 ${P(o0 + p0, q0)}z`;
+      };
+      // a same-colour round stroke gives the segment its soft corners
+      let b = `<path class="f-${d.level}" stroke-width="${2 * c}" stroke-linejoin="round" d="${arc(a0, a1, r + c, R - c, gap)}"/>`;
+      const q = (R + r) / 2, x = cx + Math.cos(mid) * q, y = cy + Math.sin(mid) * q, room = Math.min((a1 - a0) * q, R - r) - 16;
+      if (room > 44) b += text(d, x, y - 1, 13, fit(d.name, 13, R - r - 18), { w: 600 }) + text(d, x, y + 15, 12, fmt(d.bytes), { o: 0.85 });
+      const e = [cx + Math.cos(mid) * (R - 14), cy + Math.sin(mid) * (R - 14)];
+      return item(d, arc(a0, a1, r, R, 0), b + badge(...e), [cx, cy], `translate(${Math.cos(mid) * 11}px,${Math.sin(mid) * 11}px)`);
+    });
+    out.push(`<g text-anchor="middle" fill="var(--ink)"><text id="mid1" x="${cx}" y="${cy - 2}" font-size="${Math.min(40, r / 3.4)}" font-weight="300"></text><text id="mid2" x="${cx}" y="${cy + 24}" font-size="13" style="fill:var(--muted)"></text></g>`);
+    return out;
+  },
+};
+
+// ---------- render ----------
+function draw() {
+  const W = stage.clientWidth, H = stage.clientHeight;
+  stage.dataset.c = concept;
+  stage.innerHTML = W && H && items.length ? `<svg>${DRAW[concept](W, H).join('')}</svg>` : '';
+  for (const b of $('bar').querySelectorAll('[data-c]')) b.classList.toggle('on', b.dataset.c === concept);
+  sync(); hot(null);
+}
+function renderList() {
+  $('list').innerHTML = Object.entries(LEVEL).map(([l, title]) => {
+    const part = items.filter((d) => d.level === l);
+    return part.length ? `<h2><i style="background:var(--${l === 'recommend' ? 'rec' : l})"></i>${title}<span>${fmt(sum(part))}</span></h2>` + part.map((d) =>
+      `<button class="row" data-id="${d.id}"><span class="box"></span><span class="n">${esc(d.name)}<em>${esc(d.sub)}</em></span><span class="s">${fmt(d.bytes)}</span></button>`).join('') : '';
+  }).join('');
+}
+function sync() {
+  for (const n of document.querySelectorAll('[data-id]')) n.classList.toggle('sel', selected.has(+n.dataset.id));
+  const b = sum(items.filter((d) => selected.has(d.id))), free = FREE + freed;
+  $('num').innerHTML = `${((free + b) / 1e9).toFixed(1)}<small>GB</small>`;
+  $('cap').textContent = b ? `清理后可用，多出 ${fmt(b)}` : '可用空间';
+  $('disk').innerHTML = `<i style="width:${((DISK - free - b) / DISK) * 100}%"></i><i style="width:${(b / DISK) * 100}%"></i>`;
+  $('clean').textContent = b ? `清理 ${fmt(b)}` : '清理'; $('clean').disabled = !b;
+}
+function hot(id) {
+  for (const n of document.querySelectorAll('[data-id]')) n.classList.toggle('hot', +n.dataset.id === id);
+  const d = items.find((x) => x.id === id);
+  if ($('mid1')) { $('mid1').textContent = fmt(d ? d.bytes : sum(items)); $('mid2').textContent = d ? `${d.name} ${d.sub}` : '缓存总共'; }
+}
+document.addEventListener('pointerover', (e) => { const n = e.target.closest?.('[data-id]'); hot(n ? +n.dataset.id : null); });
+document.documentElement.addEventListener('pointerleave', () => hot(null));
+document.addEventListener('click', (e) => {
+  const n = e.target.closest('[data-id]'); if (!n) return;
+  const id = +n.dataset.id; if (items.find((d) => d.id === id)?.level === 'keep') return;
+  selected.has(id) ? selected.delete(id) : selected.add(id); sync();
+});
+$('bar').addEventListener('click', (e) => { const c = e.target.dataset.c; if (c) { concept = c; history.replaceState(null, '', '#' + c); draw(); } });
+$('clean').onclick = () => {   // demo only: nothing on disk is touched
+  const gone = new Set(selected); selected.clear();
+  for (const n of stage.querySelectorAll('[data-id]')) if (gone.has(+n.dataset.id)) n.classList.add('leaving');
+  freed += sum(items.filter((d) => gone.has(d.id)));
+  items = items.filter((d) => !gone.has(d.id));
+  renderList(); sync(); setTimeout(draw, 320);
+};
+$('reset').onclick = () => { items = load(); selected.clear(); freed = 0; renderList(); draw(); };
+$('theme').onclick = () => { root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'; };
+root.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+renderList();
+const watch = new ResizeObserver(draw); watch.observe(stage);
+draw();
+}
+</script>
+</body>
+</html>
