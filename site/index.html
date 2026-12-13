@@ -13,6 +13,9 @@
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
   <link rel="apple-touch-icon" href="icon.png">
+  <!-- Start fetching the demo with the page itself, not after the iframe has parsed -->
+  <link rel="preload" href="app/style.css" as="style">
+  <link rel="preload" href="app/demo.js" as="script">
   <link rel="stylesheet" href="fonts/fonts.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="app-theme.css">
@@ -23,7 +26,7 @@
 
   <header class="top">
     <div class="top-inner">
-      <a class="brand" href="#top" aria-label="StarSweep 首页"><img src="icon.png" alt="" width="46" height="46"><span>StarSweep</span></a>
+      <a class="brand" href="#top" aria-label="StarSweep 首页"><img src="icon-272.png" alt="" width="46" height="46"><span>StarSweep</span></a>
       <nav class="top-links" aria-label="主导航">
         <a class="top-text-link" href="https://github.com/ShaneW923/cleaner" target="_blank" rel="noopener">GitHub</a>
         <div class="contact">
@@ -44,7 +47,7 @@
   <main id="top">
     <section class="hero">
       <div class="hero-brand">
-        <img class="hero-icon" src="icon.png" alt="StarSweep" width="136" height="136">
+        <img class="hero-icon" src="icon-272.png" alt="StarSweep" width="136" height="136">
       </div>
       <h1>清掉的，<span>都变成星星。</span></h1>
       <ul class="feature-tags" aria-label="主要功能"><li>清理缓存</li><li>卸载 App</li><li>找出残留</li></ul>

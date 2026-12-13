@@ -71,6 +71,16 @@ renderAll();
   $('appSearch').oninput = render;`;
   fs.writeFileSync(apps, replaceOnce(fs.readFileSync(apps, 'utf8'),
     "  $('appSearch').oninput = render;", initialApps, 'apps.js'));
+
+  // One script instead of five loaded one after another: on a slow connection each
+  // extra round trip kept the demo blank for longer. Same order, same global scope.
+  const scripts = ['demo-api.js', 'stones.js', 'sky.js', 'renderer.js', 'apps.js'];
+  fs.writeFileSync(path.join(app, 'demo.js'),
+    scripts.map((f) => `// ${f}\n${fs.readFileSync(path.join(app, f), 'utf8')}`).join('\n;\n'));
+  html = fs.readFileSync(page, 'utf8');
+  for (const f of scripts) html = replaceOnce(html, `<script src="${f}"></script>`, f === 'apps.js' ? '<script src="demo.js"></script>' : '', 'index.html');
+  fs.writeFileSync(page, html);
+  for (const f of scripts) fs.rmSync(path.join(app, f));
   return out;
 }
 
