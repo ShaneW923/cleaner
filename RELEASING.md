@@ -35,7 +35,7 @@ macOS 15 起，“右键 → 打开”已经不能绕过，只能走系统设置
    ```
 
    落地页的下载按钮链到：
-   `https://github.com/ShaneW923/cleaner/releases/latest/download/StarSweep-<版本>-arm64.dmg`（Intel 版把 `arm64` 换成 `x64`）
+   `https://github.com/ShaneW923/starsweep/releases/latest/download/StarSweep-<版本>-arm64.dmg`（Intel 版把 `arm64` 换成 `x64`）
 
 ## 产物
 

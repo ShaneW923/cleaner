@@ -44,7 +44,7 @@
 
 ## 下载
 
-在 [Releases](https://github.com/ShaneW923/cleaner/releases) 下载对应芯片的 dmg，打开后把 StarSweep 拖进“应用程序”。支持 macOS 11 及以上。
+在 [Releases](https://github.com/ShaneW923/starsweep/releases) 下载对应芯片的 dmg，打开后把 StarSweep 拖进“应用程序”。支持 macOS 11 及以上。
 
 - Apple 芯片（M1 及之后）：`StarSweep-x.y.z-arm64.dmg`
 - Intel 芯片：`StarSweep-x.y.z-x64.dmg`
@@ -60,7 +60,7 @@ StarSweep 没有经过 Apple 公证，第一次打开会被拦住：打开 **系
 需要 macOS 和 Node.js（v20 以上）：
 
 ```bash
-git clone https://github.com/ShaneW923/cleaner.git
+git clone https://github.com/ShaneW923/starsweep.git
 cd cleaner
 npm install
 npm start
