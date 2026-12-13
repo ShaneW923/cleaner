@@ -1,0 +1,188 @@
+/* The page shares the app's night sky: near-black ground leaning yellow,
+   moonlight yellow for the one thing to press, serif for the big words. */
+:root {
+  --top-height: 86px;
+  --bg: #090805;
+  --ink: #fffbea;
+  --muted: #aea791;
+  --faint: #6f6a5a;
+  --line: #ffffff14;
+  --line-strong: #ffffff24;
+  --warn: #f0c27a;
+  --warn-bg: #f0c27a22;
+  --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif;
+  --accent: #ffe27d;
+  --accent-ink: #2a2000;
+  /* Brand pearl: the stone in the app icon, warm white → pale gold → blush → lavender.
+     Buttons use these, not --accent, so a future color theme only swaps this group. */
+  --pearl: linear-gradient(135deg, #fffcf1 0%, #fbf1d6 28%, #f4e2ea 64%, #e7e4f5 100%);
+  --pearl-hover: linear-gradient(135deg, #ffffff 0%, #fdf5df 28%, #f8e8ef 64%, #eeebf9 100%);
+  --pearl-ink: #1f1b26;
+  --pearl-ink-soft: #1f1b2699;
+  --pearl-glow: #f4e2ea40;
+  --serif: ui-serif, "Newsreader", "Songti SC", serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+  font: 15px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased; overflow-x: hidden;
+}
+a { color: inherit; text-decoration: none; }
+
+/* A few still stars behind everything; some twinkle */
+.sky { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+.sky .s { fill: #fff; opacity: .55; }
+.sky .s.y { fill: var(--accent); opacity: .7; }
+.sky .t { animation: twinkle 4s ease-in-out infinite; }
+@keyframes twinkle { 50% { opacity: .15; } }
+@media (prefers-reduced-motion: reduce) { .sky .t, .hero-icon { animation: none; } html { scroll-behavior: auto; } }
+
+main { position: relative; z-index: 1; padding-top: var(--top-height); padding-bottom: 72px; }
+[hidden] { display: none !important; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 5px; }
+
+/* ---------- top bar ---------- */
+.top { position: fixed; inset: 0 0 auto; z-index: 10; border-bottom: 1px solid transparent; transition: background .2s, border-color .2s; }
+.top.scrolled { background: #090805cc; border-color: var(--line); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); }
+.top-inner { display: flex; align-items: center; justify-content: space-between; max-width: 1240px; min-height: var(--top-height); margin: 0 auto; padding: 19px 28px; }
+/* The name is set in the headline's serif, so the brand reads as one voice */
+.brand { display: flex; align-items: center; gap: 12px; font-family: var(--serif); font-weight: 400; font-size: 24px; letter-spacing: .02em; }
+.brand img { filter: drop-shadow(0 3px 8px #0009); }
+.top-links { display: flex; align-items: center; gap: 22px; font-size: 14px; color: var(--muted); }
+.top-links > a:hover { color: var(--ink); }
+
+/* A simple disclosure: native links keep Tab / Enter behavior. */
+.nav-download { position: relative; }
+.download-toggle { display: flex; align-items: center; gap: 7px; border: 0; border-radius: 99px; padding: 9px 16px; color: var(--pearl-ink); background: var(--pearl); font: inherit; font-weight: 600; cursor: pointer; box-shadow: 0 4px 16px var(--pearl-glow); }
+.download-toggle:hover { background: var(--pearl-hover); }
+.download-toggle svg { width: 12px; height: 12px; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+.download-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.download-menu { position: absolute; right: 0; top: calc(100% + 12px); width: 260px; padding: 7px; border: 1px solid #ffffff20; border-radius: 18px; background: #17150feb; backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); box-shadow: 0 18px 48px #0008; color: var(--ink); }
+.download-menu a { display: flex; align-items: center; gap: 12px; padding: 13px 12px; border-radius: 11px; }
+.download-menu a:hover, .download-menu a:focus-visible { background: #ffffff0d; }
+.download-menu svg { flex: none; width: 20px; height: 20px; fill: currentColor; }
+
+/* ---------- hero ---------- */
+.hero { text-align: center; padding: 48px 24px 8px; }
+/* The app icon, large, with a faint moonlight halo; it drifts a little */
+.hero-icon {
+  display: block; margin: 0; width: 136px; height: 136px;
+  filter: drop-shadow(0 18px 30px #000c) drop-shadow(0 0 48px #ffe27d40);
+  animation: drift 7s ease-in-out infinite;
+}
+@keyframes drift { 50% { transform: translateY(-6px); } }
+.hero-brand { display: flex; align-items: center; justify-content: center; margin-bottom: 32px; }
+h1 {
+  margin: 0; font-family: var(--serif); font-weight: 300; letter-spacing: .02em;
+  font-size: clamp(38px, 6.4vw, 76px); line-height: 1.18;
+}
+h1 span { color: var(--muted); }
+.feature-tags { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; list-style: none; margin: 26px 0 0; padding: 0; }
+.feature-tags li { border: 1px solid var(--line); border-radius: 7px; padding: 4px 12px; color: var(--muted); font-size: 13px; background: #ffffff03; }
+.layout-width { width: min(1180px, calc(100% - 48px)); margin-inline: auto; }
+
+/* ---------- demo: the app window at its real size (1180 × 760), scaled to fit ---------- */
+.demo { overflow-x: clip; position: relative; padding: 48px 24px 0; }
+/* What the see-through window blurs: a warm glow, as if a desktop were behind it */
+.glow {
+  position: absolute; left: 50%; width: min(1700px, 140vw); height: calc(var(--h, 760px) + 360px); top: -80px;
+  transform: translateX(-50%); pointer-events: none; z-index: -1;
+  background:
+    radial-gradient(40% 45% at 22% 30%, #6b4a1e 0%, transparent 70%),
+    radial-gradient(35% 40% at 80% 28%, #2e3b5c 0%, transparent 70%),
+    radial-gradient(40% 45% at 62% 88%, #5a3a2a 0%, transparent 70%),
+    radial-gradient(30% 35% at 34% 78%, #23362e 0%, transparent 70%);
+  filter: saturate(1.1);
+  /* fade out on every side, so the glow has no edge */
+  -webkit-mask-image: radial-gradient(closest-side, #000 55%, transparent); mask-image: radial-gradient(closest-side, #000 55%, transparent);
+}
+/* site.js sets --s (the scale) and --w × --h (the room the scaled window takes) on .demo */
+.stage-box { position: relative; width: var(--w, 1180px); height: var(--h, 760px); margin: 0 auto; }
+.stage { width: 1180px; height: 760px; transform-origin: top left; transform: scale(var(--s, 1)); }
+.window {
+  position: relative; width: 100%; height: 100%; border-radius: 12px; overflow: hidden;
+  backdrop-filter: blur(60px) saturate(1.5); -webkit-backdrop-filter: blur(60px) saturate(1.5);
+  box-shadow: 0 0 0 1px #ffffff1f, inset 0 1px 0 #ffffff1a, 0 40px 100px #000c, 0 10px 30px #0008;
+}
+.window iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; }
+/* Traffic lights where macOS draws them for this window */
+.lights { position: absolute; left: 16px; top: 22px; display: flex; gap: 8px; pointer-events: none; z-index: 1; }
+.lights i { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 .5px #0003; }
+.lights i:nth-child(1) { background: #ff5f57; }
+.lights i:nth-child(2) { background: #febc2e; }
+.lights i:nth-child(3) { background: #28c840; }
+/* Too small to use: look only */
+.demo.look-only iframe { pointer-events: none; }
+
+/* ---------- download ---------- */
+.download { text-align: center; padding: 0; }
+.dl-row { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+/* Two equal cards, one per chip: icon tile, two lines of text, an arrow */
+.dl-card {
+  display: flex; align-items: center; gap: 16px; width: 300px; padding: 14px 22px 14px 14px; border-radius: 20px;
+  color: var(--pearl-ink); background: var(--pearl); box-shadow: 0 10px 30px #0006, 0 0 40px var(--pearl-glow);
+  transition: box-shadow .2s, transform .15s;
+}
+.dl-card:hover { background: var(--pearl-hover); box-shadow: 0 14px 40px #0008, 0 0 56px var(--pearl-glow); transform: translateY(-1px); }
+.dl-card:active { transform: none; }
+.dl-icon { flex: none; width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; background: #1f1b260f; }
+.dl-icon svg { width: 24px; height: 24px; fill: var(--pearl-ink); }
+.dl-text { flex: 1; display: flex; flex-direction: column; text-align: left; min-width: 0; }
+.dl-small { font-size: 12px; color: var(--pearl-ink-soft); }
+.dl-big { font-size: 18px; font-weight: 600; letter-spacing: .01em; }
+.arrow { flex: none; width: 20px; height: 20px; stroke: var(--pearl-ink-soft); transition: transform .2s, stroke .2s; }
+.dl-card:hover .arrow { stroke: var(--pearl-ink); transform: translateX(3px); }
+
+/* ---------- trust ---------- */
+.trust { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; padding: 120px 0; }
+.trust .point { min-width: 0; }
+.trust h2 { margin: 0 0 10px; font-family: var(--serif); font-weight: 400; font-size: 34px; letter-spacing: .02em; }
+.trust p { margin: 0; color: var(--muted); font-size: 15px; }
+
+/* Email stays readable on hover/focus and after touch activation. */
+.contact { position: relative; }
+.contact-toggle { padding: 0; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+.contact-toggle:hover { color: var(--ink); }
+.contact-tip { position: absolute; top: calc(100% + 18px); right: 0; padding: 12px 16px; border: 1px solid var(--line-strong); border-radius: 12px; background: #17150ff5; color: var(--ink); font-size: 13px; white-space: nowrap; box-shadow: 0 12px 36px #0008; opacity: 0; visibility: hidden; }
+.contact:hover .contact-tip, .contact:focus-within .contact-tip, .contact.show-feedback .contact-tip { opacity: 1; visibility: visible; }
+#contactStatus:not(:empty) { display: inline-block; margin-left: 12px; color: var(--accent); }
+
+/* ---------- small screens ---------- */
+@media (max-width: 760px) {
+  :root { --top-height: 66px; }
+  .top-inner { padding: 13px 18px; }
+  main { padding-bottom: 48px; }
+  .hero { padding-top: 28px; }
+  .hero-icon { width: 104px; height: 104px; }
+  .hero-brand { margin-bottom: 28px; }
+  .brand { font-size: 20px; }
+  .top .brand img { width: 38px; height: 38px; }
+  .layout-width { width: calc(100% - 28px); }
+  .demo { padding: 36px 14px 0; }
+
+  .dl-row { flex-direction: column; align-items: center; gap: 12px; }
+  .dl-card { width: 100%; max-width: 340px; }
+  .trust { grid-template-columns: 1fr; gap: 48px; padding: 80px 0; }
+}
+@media (max-width: 760px) {
+  /* the grey half on its own line, as on wide screens it reads as one */
+  h1 span { display: block; }
+}
+
+@media (max-width: 540px) {
+  .top-text-link { display: none; }
+  .top-links { gap: 14px; }
+  .contact-toggle { font-size: 13px; }
+  .contact-tip { right: -84px; font-size: 12px; }
+}
+
+@media (max-width: 360px) {
+  .top-inner { padding-inline: 14px; }
+  .top .brand { gap: 6px; font-size: 18px; }
+  .top .brand img { width: 32px; height: 32px; }
+  .top-links { gap: 10px; }
+  .download-toggle { padding-inline: 12px; }
+}

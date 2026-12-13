@@ -1,0 +1,2 @@
+/* Keep parser-time app markup out of the first paint until both views are ready. */
+.demo-booting body { visibility: hidden; }

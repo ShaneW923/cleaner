@@ -1,0 +1,99 @@
+/* App illustration colours are generated from src/renderer/style.css by build-site.js. */
+  /* ---------- Little pieces of the real interface ---------- */
+  .point-shot { height: 230px; margin-bottom: 30px; position: relative; border-radius: 18px; overflow: hidden; display: grid; place-items: center;
+    background: radial-gradient(120% 90% at 20% 10%, #3a2a0c55, transparent 60%), radial-gradient(90% 90% at 90% 100%, #1b2a4a55, transparent 60%), #12100b;
+    box-shadow: inset 0 0 0 1px var(--line); }
+  .point-glass { background: #1d1a14ee; box-shadow: inset 0 0 0 1px var(--line-strong), 0 18px 40px #0009; border-radius: 12px; }
+  .point-tag { font-size: 11px; line-height: 18px; padding: 0 7px; border-radius: 5px; color: var(--muted); background: var(--line); white-space: nowrap; }
+  .point-tag.warn { color: var(--warn); background: var(--warn-bg); }
+
+  /* 1 讲清楚: a list row with the explanation that shows on hover */
+  .explain { width: 82%; font-size: 13px; }
+  .explain .sample-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #ffffff0d; }
+  .explain .sample-row img { width: 24px; height: 24px; transform: scale(1.2); }
+  .explain .sample-row .n { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: center; }
+  .explain .sample-row .s { color: var(--muted); font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  .explain .sample-tip { margin: 8px 0 0 34px; padding: 10px 12px; }
+  .explain .sample-tip b { font-weight: 500; }
+  .explain .sample-tip div { opacity: .8; font-size: 12px; margin-top: 3px; }
+
+  /* 2 你说了算: the confirm dialog before anything is deleted */
+  .sample-confirm { width: 80%; padding: 16px 18px; font-size: 12px; }
+  .sample-confirm h3 { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+  .sample-confirm .sec { display: flex; gap: 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); }
+  .sample-confirm .sec b { font-weight: 500; font-size: 13px; }
+  .sample-confirm .sec .m { color: var(--faint); margin-left: auto; }
+  .sample-confirm .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  .sample-confirm .sample-button { font: 12px var(--sans); border: 0; border-radius: 99px; padding: 5px 14px; color: var(--ink); background: var(--line-strong); }
+  .sample-confirm .sample-button.sample-primary { background: var(--app-control); background: var(--app-control-fill); color: var(--app-control-ink); font-weight: 600; }
+
+  /* 3 用完即走: three steps, nothing else */
+  .sample-steps { display: flex; align-items: center; gap: 0; font-size: 12px; color: var(--muted); }
+  .sample-steps .st { display: grid; justify-items: center; gap: 10px; }
+  .sample-steps .step-line { width: 34px; height: 1px; background: var(--line-strong); margin: 0 8px 26px; }
+  .step-moon { width: 58px; height: 58px; border-radius: 50%; background: var(--app-control); background: var(--app-control-fill); box-shadow: none; }
+  .step-check { width: 22px; height: 22px; margin: 18px 0; border-radius: 5px; background: var(--app-control); background: var(--app-control-fill); display: grid; place-items: center; }
+  .step-check svg { width: 14px; stroke: var(--app-control-ink); }
+  .step-go { margin: 14px 0; font: 600 13px var(--sans); color: var(--app-control-ink); background: var(--app-control); background: var(--app-control-fill); border-radius: 99px; padding: 6px 16px; }
+
+  [hidden] { display: none !important; }
+  /* ---------- Motion: each card plays once when it scrolls into view ----------
+     Without .pre (no JS, reduced motion) everything just shows its final state. */
+  .point-cursor { position: absolute; width: 16px; height: 22px; opacity: 0; pointer-events: none; filter: drop-shadow(0 2px 4px #0008); }
+  .s1 .point-cursor { left: 62%; top: 38%; }
+  .s2 .point-cursor { left: 80%; top: 76%; }
+  .sample-steps .step-line { position: relative; overflow: hidden; }
+  .sample-steps .step-line i { position: absolute; inset: 0; background: var(--app-accent); transform-origin: left; }
+  .step-check path { stroke-dasharray: 14; }
+  @keyframes in-up { from { opacity: 0; transform: translateY(8px); } }
+  @keyframes in-pop { from { opacity: 0; transform: scale(.94); } }
+  @keyframes fill { from { transform: scaleX(0); } }
+  @keyframes draw { from { stroke-dashoffset: 14; } }
+  @keyframes rise { 0% { opacity: 0; transform: scale(.6);  } 60% { opacity: 1; transform: scale(1.06); } }
+  @keyframes dim-to-lit { from { background: var(--line-strong); color: var(--muted); box-shadow: none; } }
+  @keyframes cur1 { 0% { opacity: 0; transform: translate(40px, 40px); } 30% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+  @keyframes cur2 { 0% { opacity: 0; transform: translate(-60px, 30px); } 30% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+  @keyframes press { 50% { transform: scale(.9); } }
+  @keyframes hl { to { background: #ffffff1c; } }
+  .pre .explain .sample-row, .pre .explain .sample-tip, .pre .sample-confirm, .pre .sample-confirm .sec, .pre .sample-confirm .btns,
+  .pre .step-moon, .pre .step-check, .pre .sample-steps .step-line i { opacity: 0; }
+  .pre .step-check path { stroke-dashoffset: 14; }
+
+  /* 1 讲清楚: the row shows, the pointer arrives, the explanation opens */
+  .play .explain .sample-row { opacity: 1; animation: in-up .5s ease-out both, hl .3s 1.1s ease-out both; }
+  .play.s1 .point-cursor { animation: cur1 .7s .5s ease-out both; }
+  .play .explain .sample-tip { opacity: 1; animation: in-up .45s 1.3s ease-out both; }
+  /* 2 你说了算: the dialog lists what will happen, then you click 清理 */
+  .play .sample-confirm { opacity: 1; animation: in-pop .45s ease-out both; }
+  .play .sample-confirm .sec { opacity: 1; animation: in-up .4s .5s ease-out both; }
+  .play .sample-confirm .sec + .sec { animation-delay: .8s; }
+  .play .sample-confirm .btns { opacity: 1; animation: in-up .4s 1.1s ease-out both; }
+  .play.s2 .point-cursor { animation: cur2 .8s 1.5s ease-out both; }
+  .play .sample-confirm .sample-primary { animation: press .25s 2.4s ease-in-out both; }
+  /* 3 用完即走: three steps light up in turn */
+  .play .step-moon { opacity: 1; animation: rise .6s ease-out both; }
+  .play .sample-steps .step-line i { opacity: 1; animation: fill .4s .6s ease-in-out both; }
+  .play .step-check { opacity: 1; animation: in-pop .3s 1s ease-out both; }
+  .play .step-check path { stroke-dashoffset: 0; animation: draw .3s 1.2s ease-out both; }
+  .play .sample-steps .step-line + .st + .step-line i { animation-delay: 1.5s; }
+  .play .step-go { animation: dim-to-lit .4s 1.9s ease-out both; }
+  .pre .step-go { background: var(--line-strong); color: var(--muted); }
+  .play .step-go { background: var(--app-control); background: var(--app-control-fill); color: var(--app-control-ink); }
+  @media (prefers-reduced-motion: reduce) { .play * { animation: none !important; } .point-cursor { display: none; } }
+
+
+/* The decision rows may wrap at tablet widths instead of clipping their text. */
+.sample-confirm .sec { flex-wrap: wrap; gap: 3px 8px; }
+.sample-confirm .sec b { white-space: nowrap; }
+.sample-confirm .sec .m { color: var(--muted); }
+.point-shot { user-select: none; }
+@media (max-width: 1000px) and (min-width: 761px) {
+  .explain { width: 90%; }
+  .explain .sample-row { flex-wrap: wrap; gap: 7px; }
+  .explain .sample-row .n { flex-wrap: wrap; gap: 4px; }
+  .explain .sample-tip { margin-left: 0; }
+  .sample-confirm { width: 88%; padding: 12px; }
+  .sample-steps .step-line { width: 18px; margin-inline: 5px; }
+  .step-moon { width: 44px; height: 44px; }
+  .step-go { padding-inline: 12px; }
+}
